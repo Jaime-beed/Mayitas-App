@@ -42,6 +42,7 @@ dependencies:
   audioplayers: ^6.8.1
   shared_preferences: ^2.5.6
   flutter_svg: ^2.3.0
+  cached_network_image: ^4.1.1
 
   
 dev_dependencies:
@@ -74,25 +75,19 @@ flutter:
     - 'assets/Fondos/fondo_carga.jpg'
     - assets/Fondos/Fondo_Menu.jpg
     - assets/Logos/Logo_letras_decorado.png
-    - assets/Personajes/jaguar_sentado.png
     - assets/Personajes/jaguar_saludando.png
     - assets/Personajes/jaguar_sentado_piedra.png
     - assets/Fondos/Fondo_EP.jpg
     - assets/music/menu.mp3
+    - assets/music/colores.mp3
+    - assets/music/numeros.mp3
+    - assets/music/cuerpo.mp3
     # Assets para el juego de Partes del cuerpo y otros juegos:
     - assets/Fondos/FondoJuego.png
     - assets/Fondos/borde.png
     - assets/Botones/boton_inicio.png
     - assets/Botones/boton_verificar.png
     - assets/Personajes/nina.png
-    #para el juego de colores
-    - assets/Objetos_colores/canasta_roja.png
-    - assets/Objetos_colores/canasta_azul.png
-    - assets/Objetos_colores/canasta_amarilla.png
-    - assets/Objetos_colores/canasta_verde.png
-    - assets/Objetos_colores/canasta_naranja.png
-    #para informacion de perfil
-    - lib/imagenes/
 
 
   fonts:

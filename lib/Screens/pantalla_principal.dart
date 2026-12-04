@@ -1,4 +1,5 @@
 //importaciones de librerias
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,7 +7,6 @@ import '../Screen_temporal/pantalla_carga.dart';
 import 'package:Mayitas/Juegos/PartesCuerpo/jueguito_cuerpo.dart';
 import 'package:Mayitas/Juegos/JuegosColores/jueguito_clasifica.dart';
 import 'package:Mayitas/Juegos/Numeros/juego_numeros.dart';
-
 import '../Services/auth_SigIng_Google.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../Services/progreso_service.dart';
@@ -231,11 +231,12 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           GestureDetector(
-                            onTap: () {
-                              Navigator.of(context).push(
+                            onTap: () async {
+                              await Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                     builder: (_) => const MiInfoScreen()),
                               );
+                              if (mounted) _leerAvatar();
                             },
                             child: Container(
                               margin: EdgeInsets.only(right: h * 0.015),
@@ -356,8 +357,8 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               h: h,
                               imagen: ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.asset(
-                                  'assets/Personajes/jaguar_sentado.png',
+                                child: CachedNetworkImage(
+                                  imageUrl: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Personajes%2Fjaguar_sentados.png?alt=media&token=88604e13-d5e9-48c0-b762-5f3b37891868',
                                 ),
                               ),
                               // TODO: Aquí mandas al juego de Animales.
