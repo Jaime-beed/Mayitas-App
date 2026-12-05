@@ -6,6 +6,7 @@ import '../Screen_temporal/pantalla_carga.dart';
 import 'package:Mayitas/Juegos/PartesCuerpo/jueguito_cuerpo.dart';
 import 'package:Mayitas/Juegos/JuegosColores/jueguito_clasifica.dart';
 import 'package:Mayitas/Juegos/Numeros/juego_numeros.dart';
+import 'package:Mayitas/Juegos/Saludos/juego_saludos_colorear.dart';
 
 import '../Services/auth_SigIng_Google.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -402,8 +403,14 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                                 color: Colors.white,
                                 size: h * 0.2,
                               ),
-                              // TODO: Aquí mandas al juego de Saludos.
-                              onTap: () {},
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const JuegoSaludosColorear(),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           // ---------- Módulo: Partes del cuerpo ----------
