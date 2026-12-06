@@ -1,25 +1,54 @@
 import 'dart:math';
 import 'dart:async';
-
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:Mayitas/Services/audio_service.dart';
+import 'package:Mayitas/Services/progreso_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 // JUEGO: LOS COLORES (arrastrar objetos a la canasta)
+// Los nombres en maya y sus traducciones se cargan desde Firebase
+// (Vocabulario/Colores), con respaldo local si no hay conexión.
 
 class ColorCanasta {
   final String id;
-  final String nombre;
+  final String maya;
+  final String nombre; // traducción en español
   final String imagen;
   final Color color; // color del texto y de los íconos de esta canasta
   final List<IconData> iconos; // objetos posibles (azar)
+  final String pronunciacion;
+  final String audio;
 
   const ColorCanasta({
     required this.id,
+    required this.maya,
     required this.nombre,
     required this.imagen,
     required this.color,
     required this.iconos,
+    this.pronunciacion = '',
+    this.audio = '',
   });
+
+  ColorCanasta copiarCon({
+    String? maya,
+    String? nombre,
+    String? pronunciacion,
+    String? audio,
+  }) {
+    return ColorCanasta(
+      id: id,
+      maya: maya ?? this.maya,
+      nombre: nombre ?? this.nombre,
+      imagen: imagen,
+      color: color,
+      iconos: iconos,
+      pronunciacion: pronunciacion ?? this.pronunciacion,
+      audio: audio ?? this.audio,
+    );
+  }
 }
 
 // Un objeto que el niño arrastra.
@@ -49,9 +78,9 @@ class _JuegoColoresState extends State<JuegoColores> {
 
   static const String imagenFondo = 'assets/Fondos/FondoJuego.png';
   static const String imagenInicio = 'assets/Botones/boton_inicio.png';
-  static const String imagenJaguar = 'assets/Personajes/jaguar_sentado.png';
+  static const String imagenJaguar =
+      'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Personajes%2Fjaguar_sentados.png?alt=media&token=88604e13-d5e9-48c0-b762-5f3b37891868';
 
-  //objetos de cada color salen por partida (10).
   static const int porColor = 2;
   static const int espaciosBandeja = 5;
 
@@ -63,9 +92,9 @@ class _JuegoColoresState extends State<JuegoColores> {
   static const double canastaPaso = 190;
 
   static const double canastasAnchoTotal =
-      (totalCanastas - 1.3) * canastaPaso + canastaAncho; // 988
+      (totalCanastas - 1) * canastaPaso + canastaAncho; // 980
   static const double canastasInicio =
-      (anchoJuego - canastasAnchoTotal) / 2; // 6
+      (anchoJuego - canastasAnchoTotal) / 2; // 10
 
   // ---- TAMAÑO Y POSICIÓN DEL JAGUAR ----
   static const double jaguarIzq = 45;
@@ -73,40 +102,45 @@ class _JuegoColoresState extends State<JuegoColores> {
   static const double jaguarAncho = 150;
   static const double jaguarAlto = 165;
 
-  // Canastas y sus objetos cotidianos.
-  static const List<ColorCanasta> canastas = [
+  // Respaldo local en caso de no haber conexión o si aún no existe el nodo en Firebase.
+  static const List<ColorCanasta> _canastasRespaldo = [
     ColorCanasta(
       id: 'rojo',
+      maya: 'Chak',
       nombre: 'Rojo',
-      imagen: 'assets/Objetos_colores/canasta_roja.png',
+      imagen: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Ordenar_Colores%2FCanasta%20roja.png?alt=media&token=6298d849-43cb-460c-b042-a1a7fe54f06a',
       color: Color(0xFFD32F2F),
       iconos: [Icons.favorite, Icons.directions_car, Icons.flag],
     ),
     ColorCanasta(
       id: 'azul',
+      maya: "Ch'oj",
       nombre: 'Azul',
-      imagen: 'assets/Objetos_colores/canasta_azul.png',
+      imagen: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Ordenar_Colores%2FCanasta%20azul.png?alt=media&token=abc98c75-8b20-44a8-b332-607e39a179b1',
       color: Color(0xFF1E6FD9),
       iconos: [Icons.water_drop, Icons.umbrella, Icons.directions_boat],
     ),
     ColorCanasta(
       id: 'amarillo',
+      maya: "K'an",
       nombre: 'Amarillo',
-      imagen: 'assets/Objetos_colores/canasta_amarilla.png',
+      imagen: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Ordenar_Colores%2FCanasta%20amarilla.png?alt=media&token=151c7994-47dd-4e52-a775-269ba2a773ba',
       color: Color(0xFFF2B600),
       iconos: [Icons.wb_sunny, Icons.star, Icons.lightbulb],
     ),
     ColorCanasta(
       id: 'verde',
+      maya: "Ya'ax",
       nombre: 'Verde',
-      imagen: 'assets/Objetos_colores/canasta_verde.png',
+      imagen: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Ordenar_Colores%2FCanasta%20verde.png?alt=media&token=cb48cc58-a970-461b-bdfc-ec4d90758fc6',
       color: Color(0xFF3C9A2E),
       iconos: [Icons.eco, Icons.park, Icons.grass],
     ),
     ColorCanasta(
       id: 'naranja',
+      maya: "Chak k'an",
       nombre: 'Naranja',
-      imagen: 'assets/Objetos_colores/canasta_naranja.png',
+      imagen: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Ordenar_Colores%2FCanasta%20naranja.png?alt=media&token=31179cbc-e7d5-4b6e-a363-3bfb0d97d5db',
       color: Color(0xFFF57C00),
       iconos: [
         Icons.sports_basketball,
@@ -116,11 +150,21 @@ class _JuegoColoresState extends State<JuegoColores> {
     ),
   ];
 
+  static const Map<String, String> _traduccionAId = {
+    'rojo': 'rojo',
+    'azul': 'azul',
+    'amarillo': 'amarillo',
+    'verde': 'verde',
+    'naranja': 'naranja',
+    'anaranjado': 'naranja',
+  };
+
   // Escalas (se rellenan en build).
   double _sx = 1;
   double _sy = 1;
   double _k = 1;
 
+  List<ColorCanasta> _canastas = List<ColorCanasta>.from(_canastasRespaldo);
   late List<ColorCanasta> _ordenCanastas; // orden en que se dibujan
   late List<ObjetoColor?> _bandeja; // lo que se ve abajo
   final List<ObjetoColor> _cola = []; // los que aún no salen
@@ -130,26 +174,77 @@ class _JuegoColoresState extends State<JuegoColores> {
   String? _canastaOk;
   String? _canastaError;
   Timer? _timerDestello;
+  Timer? _timerResultado;
 
   int puntos = 0;
   int errores = 0;
+  bool _xpGuardado = false;
 
-  int get total => canastas.length * porColor;
+  int get total => _canastas.length * porColor;
 
   @override
   void initState() {
     super.initState();
+    AudioService.instance.reproducirMusica('music/colores.mp3');
     _nuevaPartida();
+    _cargarColoresDesdeFirebase();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
   }
 
+  /// Carga los colores y sus traducciones desde Realtime Database
+  /// en la ruta `Vocabulario/Colores`.
+  Future<void> _cargarColoresDesdeFirebase() async {
+    try {
+      final snapshot =
+          await FirebaseDatabase.instance.ref('Vocabulario/Colores').get();
+      if (!snapshot.exists || snapshot.value is! Map) return;
+
+      final mapa = snapshot.value as Map<dynamic, dynamic>;
+      final porId = <String, ColorCanasta>{
+        for (final c in _canastas) c.id: c,
+      };
+
+      mapa.forEach((clave, raw) {
+        if (raw is! Map) return;
+
+        final maya = (raw['Maya'] ?? clave).toString().trim();
+        final traduccion =
+            (raw['Traducción'] ?? raw['Traduccion'] ?? '').toString().trim();
+        final pronunciacion =
+            (raw['Pronunciación'] ?? raw['Pronunciacion'] ?? '')
+                .toString()
+                .trim();
+        final audio = (raw['Audio'] ?? '').toString().trim();
+
+        final id = _traduccionAId[traduccion.toLowerCase()];
+        if (id != null && porId.containsKey(id) && maya.isNotEmpty) {
+          porId[id] = porId[id]!.copiarCon(
+            maya: maya,
+            nombre: traduccion.isNotEmpty ? traduccion : null,
+            pronunciacion: pronunciacion,
+            audio: audio,
+          );
+        }
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _canastas = [for (final c in _canastas) porId[c.id] ?? c];
+        _ordenCanastas = [for (final c in _ordenCanastas) porId[c.id] ?? c];
+      });
+    } catch (e) {
+      debugPrint('JuegoColores: error al cargar Vocabulario/Colores: $e');
+    }
+  }
+
   @override
   void dispose() {
     _timerDestello?.cancel();
-
+    _timerResultado?.cancel();
+    AudioService.instance.reproducirMusica('music/menu.mp3'); 
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -163,17 +258,16 @@ class _JuegoColoresState extends State<JuegoColores> {
   double _sy10(double v) => v * _sy;
   double _fs(double v) => v * _k;
 
-  ColorCanasta _canasta(String id) => canastas.firstWhere((c) => c.id == id);
+  ColorCanasta _canasta(String id) => _canastas.firstWhere((c) => c.id == id);
 
   // ---------- Lógica ----------
   void _nuevaPartida() {
     final rnd = Random();
-
     // Las canastas cambian de lugar en cada partida.
-    _ordenCanastas = [...canastas]..shuffle(rnd);
+    _ordenCanastas = [..._canastas]..shuffle(rnd);
 
     final todos = <ObjetoColor>[];
-    for (final c in canastas) {
+    for (final c in _canastas) {
       final iconos = [...c.iconos]..shuffle(rnd);
       for (int i = 0; i < porColor; i++) {
         todos.add(
@@ -190,12 +284,14 @@ class _JuegoColoresState extends State<JuegoColores> {
     _cola
       ..clear()
       ..addAll(todos.skip(espaciosBandeja));
-    _recogidos = {for (final c in canastas) c.id: <ObjetoColor>[]};
+    _recogidos = {for (final c in _canastas) c.id: <ObjetoColor>[]};
     puntos = 0;
     errores = 0;
+    _xpGuardado = false;
     _canastaOk = null;
     _canastaError = null;
     _timerDestello?.cancel();
+    _timerResultado?.cancel();
   }
 
   void reiniciarJuego() {
@@ -216,12 +312,13 @@ class _JuegoColoresState extends State<JuegoColores> {
       });
       _limpiarDestello();
       if (puntos == total) {
-        Future.delayed(const Duration(milliseconds: 700), () {
+        _timerResultado?.cancel();
+        _timerResultado = Timer(const Duration(milliseconds: 700), () {
           if (mounted) _mostrarResultado();
         });
       }
     } else {
-      // Incorrecto: el objeto regresa solo a la bandeja.
+      
       setState(() {
         errores++;
         _canastaError = c.id;
@@ -246,7 +343,30 @@ class _JuegoColoresState extends State<JuegoColores> {
     });
   }
 
-  void _mostrarResultado() {
+  Future<void> _mostrarResultado() async {
+    final int xpGanados =
+        (puntos * 10 - errores * 5).clamp(20, total * 10).toInt();
+    ResultadoXp? resultado;
+
+    if (!_xpGuardado && xpGanados > 0) {
+      _xpGuardado = true;
+      try {
+        resultado = await ProgresoService.sumarExperiencia(xpGanados);
+      } catch (e) {
+        debugPrint('Error al guardar experiencia: $e');
+      }
+    }
+
+    if (!mounted) return;
+
+    final String mensajeBase = errores == 0
+        ? '¡Todos correctos, sin errores!\n\nAciertos: $puntos / $total'
+        : 'Aciertos: $puntos / $total\nIntentos fallidos: $errores';
+
+    final String mensajeNivel = (resultado != null && resultado.subioDeNivel)
+        ? '\n¡Subiste al nivel ${resultado.nivelNuevo}!'
+        : '';
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -262,9 +382,7 @@ class _JuegoColoresState extends State<JuegoColores> {
             ),
           ),
           content: Text(
-            errores == 0
-                ? '¡Todos correctos, sin errores!\n\nPuntos: $puntos / $total'
-                : 'Puntos: $puntos / $total\n\nIntentos fallidos: $errores',
+            '$mensajeBase\n\n+$xpGanados XP$mensajeNivel',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18, color: Color(0xFF3D2918)),
           ),
@@ -289,6 +407,25 @@ class _JuegoColoresState extends State<JuegoColores> {
 
   // ---------- Widgets ----------
 
+  Widget _imagen(String ruta, {BoxFit fit = BoxFit.contain}) {
+    if (ruta.startsWith('http://') || ruta.startsWith('https://')) {
+      return CachedNetworkImage(
+        imageUrl: ruta,
+        fit: fit,
+        placeholder: (context, _) => const Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white70,
+          ),
+        ),
+        errorWidget: (context, _, _) => const Center(
+          child: Icon(Icons.broken_image, color: Colors.white54),
+        ),
+      );
+    }
+    return Image.asset(ruta, fit: fit);
+  }
+
   // Aquí se dibuja un objeto. Si algún día quieres PNG en vez de íconos,
   // cámbialo solo en esta función.
   Widget _dibujoObjeto(ObjetoColor o, double tam) {
@@ -303,8 +440,15 @@ class _JuegoColoresState extends State<JuegoColores> {
   }
 
   Widget _objetoArrastrable(ObjetoColor o, double ancho, double alto) {
+    final contenido = SizedBox(
+      width: ancho,
+      height: alto,
+      child: Center(child: _dibujoObjeto(o, _fs(64))),
+    );
+
     return Draggable<ObjetoColor>(
       data: o,
+      maxSimultaneousDrags: 1,
       // El objeto queda centrado bajo el dedo.
       dragAnchorStrategy: (d, ctx, pos) => Offset(ancho / 2, alto / 2),
       feedback: Material(
@@ -315,12 +459,8 @@ class _JuegoColoresState extends State<JuegoColores> {
           child: Center(child: _dibujoObjeto(o, _fs(90))),
         ),
       ),
-
-      child: SizedBox(
-        width: ancho,
-        height: alto,
-        child: Center(child: _dibujoObjeto(o, _fs(64))),
-      ),
+      childWhenDragging: Opacity(opacity: 0.25, child: contenido),
+      child: contenido,
     );
   }
 
@@ -379,7 +519,7 @@ class _JuegoColoresState extends State<JuegoColores> {
               ),
               // Imagen de la canasta.
               Positioned.fill(
-                child: Image.asset(c.imagen, fit: BoxFit.contain),
+                child: _imagen(c.imagen, fit: BoxFit.contain),
               ),
               // Objetos ya metidos (no se mueven ni cambian de tamaño).
               Positioned(
@@ -412,6 +552,44 @@ class _JuegoColoresState extends State<JuegoColores> {
                                 : null,
                           ),
                       ],
+                    ),
+                  ),
+                ),
+              ),
+              // Etiqueta con la traducción en español.
+              Positioned(
+                left: _sx10(34),
+                right: _sx10(34),
+                bottom: canastaAlto * 0.06 * _sy,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _fs(8),
+                      vertical: _fs(4),
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF0FFF8E7),
+                      borderRadius: BorderRadius.circular(_fs(12)),
+                      border: Border.all(color: c.color, width: 2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        c.nombre,
+                        style: TextStyle(
+                          fontSize: _fs(18),
+                          fontWeight: FontWeight.bold,
+                          color: c.color,
+                          height: 1.05,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -488,7 +666,7 @@ class _JuegoColoresState extends State<JuegoColores> {
 
   // ----- Encabezado -----
   Widget _crearEncabezado() {
-    final sombra = const [
+    const sombra = [
       BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 3)),
     ];
 
@@ -611,32 +789,6 @@ class _JuegoColoresState extends State<JuegoColores> {
             ),
           ),
         ),
-
-        // Ajustes
-        Positioned(
-          left: _sx10(933),
-          top: _sy10(22),
-          width: _sx10(46),
-          height: _sy10(46),
-          child: GestureDetector(
-            onTap: () {
-              // TODO: abrir ajustes (sonido, etc.)
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7E0B0),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFC49A61), width: 2),
-                boxShadow: sombra,
-              ),
-              child: Icon(
-                Icons.settings_rounded,
-                color: const Color(0xFF59371E),
-                size: _fs(28),
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -656,7 +808,7 @@ class _JuegoColoresState extends State<JuegoColores> {
       height: _sy10(alto),
       child: GestureDetector(
         onTap: accion,
-        child: Image.asset(imagen, fit: BoxFit.contain),
+        child: _imagen(imagen, fit: BoxFit.contain),
       ),
     );
   }
@@ -669,7 +821,7 @@ class _JuegoColoresState extends State<JuegoColores> {
         fit: StackFit.expand,
         children: [
           // ===== FONDO =====
-          Image.asset(imagenFondo, fit: BoxFit.cover),
+          _imagen(imagenFondo, fit: BoxFit.cover),
           Container(color: Colors.black.withValues(alpha: 0.10)),
 
           SafeArea(
@@ -687,7 +839,7 @@ class _JuegoColoresState extends State<JuegoColores> {
                       top: _sy10(jaguarArriba),
                       width: _sx10(jaguarAncho),
                       height: _sy10(jaguarAlto),
-                      child: Image.asset(imagenJaguar, fit: BoxFit.contain),
+                      child: _imagen(imagenJaguar, fit: BoxFit.contain),
                     ),
 
                     // ===== CANASTAS =====

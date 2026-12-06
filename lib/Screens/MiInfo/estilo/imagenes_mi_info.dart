@@ -1,34 +1,21 @@
-/// Ruta de cada dibujo del diseño de "Mi Info".
+/// Rutas de assets usados por "Mi Info" (todas dentro de `assets/`).
 class ImagenesMiInfo {
   ImagenesMiInfo._();
 
   /// Fondo de la pantalla Mi Info.
-  static const String fondo = 'lib/imagenes/fondo.png';
+  static const String fondo = 'assets/Fondos/FondoJuego.png';
 
-  /// Fondo de los paneles (usuario, edad, xp, logros).
-  static const String cuadro = 'lib/imagenes/cuadro.jpeg';
+  /// Borde decorativo maya.
+  static const String borde = 'assets/Fondos/borde.png';
 
-  /// Fondo para "Editar perfil".
-  static const String cuadroEditarPerfil = 'lib/imagenes/cuadro_de_editar_perfil.jpg';
-
-  /// Título "Mi Info".
-  static const String barraInfo = 'lib/imagenes/cuadro_de_editar_perfil.jpg';
-
-  /// Título "Editar perfil".
-  static const String barraEditarPerfil = 'lib/imagenes/cuadro_de_editar_perfil.jpg';
-
-  /// Icono para "Usuario/Nombre".
-  static const String perfil = 'lib/imagenes/iconos_del_usuario.png';
-
-  /// Icono para "Edad / Fecha de nacimiento".
-  static const String anios = 'lib/imagenes/iconos_de_fecha_de_nacimiento.jpg';
-
-  /// Icono para "Logros".
-  static const String logros = 'lib/imagenes/iconos_de_logros.png';
-
-  /// Icono para "Experiencia".
-  static const String xp = 'lib/imagenes/iconos_de_experiencia.png';
-
-  /// Notificación.
-  static const String notificacion = 'lib/imagenes/notificacion.jpg';
+  /// Respaldo para widgets heredados (sin depender de `lib/imagenes/`).
+  static const String cuadro = 'assets/Fondos/FondoJuego.png';
+  static const String cuadroEditarPerfil = 'assets/Fondos/Fondo_EP.jpg';
+  static const String barraInfo = 'assets/Fondos/Fondo_EP.jpg';
+  static const String barraEditarPerfil = 'assets/Fondos/Fondo_EP.jpg';
+  static const String perfil = 'assets/Personajes/jaguar_saludando.png';
+  static const String anios = 'assets/Personajes/jaguar_sentado_piedra.png';
+  static const String logros = 'assets/Logos/Logo_letras_decorado.png';
+  static const String xp = 'assets/Logos/Logo_letras_decorado.png';
+  static const String notificacion = 'assets/Logos/Logo_letras_decorado.png';
 }

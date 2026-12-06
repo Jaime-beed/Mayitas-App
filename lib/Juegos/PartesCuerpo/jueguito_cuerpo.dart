@@ -1,10 +1,15 @@
 import 'dart:math';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:Mayitas/Services/progreso_service.dart';
+import 'package:Mayitas/Services/audio_service.dart';
 
 // =====================================================
 // JUEGO: PARTES DEL CUERPO EN MAYA (arrastrar y soltar)
 // Proyecto: Mayitas
+// Las palabras en maya y sus traducciones se cargan desde
+// Firebase (Vocabulario/Partes_cuerpo), con respaldo local.
 // =====================================================
 
 class JuegoPartesCuerpo extends StatefulWidget {
@@ -25,6 +30,8 @@ class ParteCuerpo {
   final double fy;
   final bool izquierda; // lado donde está su cuadro vacío
   final int fila; // 0 a 4, de arriba hacia abajo
+  final String pronunciacion;
+  final String audio;
 
   const ParteCuerpo({
     required this.id,
@@ -34,7 +41,28 @@ class ParteCuerpo {
     required this.fy,
     required this.izquierda,
     required this.fila,
+    this.pronunciacion = '',
+    this.audio = '',
   });
+
+  ParteCuerpo copiarCon({
+    String? palabra,
+    String? significado,
+    String? pronunciacion,
+    String? audio,
+  }) {
+    return ParteCuerpo(
+      id: id,
+      palabra: palabra ?? this.palabra,
+      significado: significado ?? this.significado,
+      fx: fx,
+      fy: fy,
+      izquierda: izquierda,
+      fila: fila,
+      pronunciacion: pronunciacion ?? this.pronunciacion,
+      audio: audio ?? this.audio,
+    );
+  }
 }
 
 class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
@@ -68,9 +96,8 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
   double _sy = 1; // alto real / alto de referencia
   double _k = 1; // escala uniforme para tipografías
 
-  // Palabras de ejemplo (luego vendrán de la base de datos).
-  // Revisar su escritura con una fuente lingüística antes de publicar.
-  final List<ParteCuerpo> partes = const [
+  // Respaldo local si no hay conexión a Firebase.
+  static const List<ParteCuerpo> _partesRespaldo = [
     // ---- Lado izquierdo ----
     ParteCuerpo(id: 'cabeza', palabra: 'Pool', significado: 'Cabeza', fx: 0.50, fy: 0.06, izquierda: true, fila: 0),
     ParteCuerpo(id: 'ojo', palabra: 'Ich', significado: 'Ojo', fx: 0.43, fy: 0.195, izquierda: true, fila: 1),
@@ -85,6 +112,26 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
     ParteCuerpo(id: 'pie', palabra: 'Ook', significado: 'Pie', fx: 0.55, fy: 0.94, izquierda: false, fila: 4),
   ];
 
+  static const Map<String, String> _traduccionAId = {
+    'cabeza': 'cabeza',
+    'ojo': 'ojo',
+    'brazo': 'brazo',
+    'mano': 'mano',
+    'pierna': 'pierna',
+    'oreja': 'oreja',
+    'oído': 'oreja',
+    'oido': 'oreja',
+    'nariz': 'nariz',
+    'boca': 'boca',
+    'barriga': 'barriga',
+    'estómago': 'barriga',
+    'estomago': 'barriga',
+    'panza': 'barriga',
+    'pie': 'pie',
+  };
+
+  List<ParteCuerpo> partes = List<ParteCuerpo>.from(_partesRespaldo);
+
   // slotId -> fichaId (qué palabra puso el jugador en cada cuadro).
   final Map<String, String> colocadas = {};
 
@@ -97,15 +144,87 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
   @override
   void initState() {
     super.initState();
+    AudioService.instance.reproducirMusica('music/cuerpo.mp3');
     orden = partes.map((p) => p.id).toList()..shuffle(Random());
+    _cargarPartesDesdeFirebase();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
   }
 
+  /// Carga las partes del cuerpo y sus traducciones desde Realtime Database
+  /// en la ruta `Vocabulario/Partes_cuerpo`.
+  Future<void> _cargarPartesDesdeFirebase() async {
+    try {
+      final snapshot = await FirebaseDatabase.instance
+          .ref('Vocabulario/Partes_cuerpo')
+          .get();
+      if (!snapshot.exists || snapshot.value is! Map) return;
+
+      final mapa = snapshot.value as Map<dynamic, dynamic>;
+      final porId = <String, ParteCuerpo>{
+        for (final p in partes) p.id: p,
+      };
+      final actualizados = <String>{};
+
+      mapa.forEach((clave, raw) {
+        if (raw is! Map) return;
+
+        final maya = (raw['Maya'] ?? clave).toString().trim();
+        final traduccion =
+            (raw['Traducción'] ?? raw['Traduccion'] ?? '').toString().trim();
+        final pronunciacion =
+            (raw['Pronunciación'] ?? raw['Pronunciacion'] ?? '')
+                .toString()
+                .trim();
+        final audio = (raw['Audio'] ?? '').toString().trim();
+
+        final id = _traduccionAId[traduccion.toLowerCase()];
+        if (id != null && porId.containsKey(id) && maya.isNotEmpty) {
+          porId[id] = porId[id]!.copiarCon(
+            palabra: maya,
+            significado: traduccion.isNotEmpty ? traduccion : null,
+            pronunciacion: pronunciacion,
+            audio: audio,
+          );
+          actualizados.add(id);
+        }
+      });
+
+      // En maya, K'ab abarca mano/brazo y Ook abarca pie/pierna.
+      // Si Firebase solo trae Mano o Pie, sincronizamos la palabra maya con Brazo/Pierna.
+      if (actualizados.contains('mano') && !actualizados.contains('brazo')) {
+        final mano = porId['mano']!;
+        porId['brazo'] = porId['brazo']!.copiarCon(
+          palabra: mano.palabra,
+          pronunciacion: mano.pronunciacion,
+          audio: mano.audio,
+        );
+      }
+      if (actualizados.contains('pie') && !actualizados.contains('pierna')) {
+        final pie = porId['pie']!;
+        porId['pierna'] = porId['pierna']!.copiarCon(
+          palabra: pie.palabra,
+          pronunciacion: pie.pronunciacion,
+          audio: pie.audio,
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        partes = [for (final p in partes) porId[p.id] ?? p];
+      });
+    } catch (e) {
+      debugPrint(
+        'JuegoPartesCuerpo: error al cargar Vocabulario/Partes_cuerpo: $e',
+      );
+    }
+  }
+
   @override
   void dispose() {
+    AudioService.instance.reproducirMusica('music/menu.mp3');
     // Regresamos a la pantalla principal en horizontal (igual que ella pidió).
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
@@ -180,14 +299,14 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
     });
   }
 
-  void verificarJuego() {
+  Future<void> verificarJuego() async {
     if (juegoVerificado) return;
 
     if (colocadas.length < partes.length) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('¡Coloca todas las palabras antes de verificar!'),
-          backgroundColor: const Color(0xFF80552C),
+        const SnackBar(
+          content: Text('¡Coloca todas las palabras antes de verificar!'),
+          backgroundColor: Color(0xFF80552C),
         ),
       );
       return;
@@ -198,10 +317,28 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
       if (esCorrecta(p.id)) correctas++;
     }
 
+    final int xpGanados = correctas * 10;
+
     setState(() {
-      puntos = correctas * 10;
+      puntos = xpGanados;
       juegoVerificado = true;
     });
+
+    ResultadoXp? resultado;
+    if (xpGanados > 0) {
+      try {
+        resultado = await ProgresoService.sumarExperiencia(xpGanados);
+      } catch (e) {
+        debugPrint('Error al guardar experiencia: $e');
+      }
+    }
+
+    if (!mounted) return;
+
+    final String mensajeXp = xpGanados > 0 ? '\n+$xpGanados XP' : '';
+    final String mensajeNivel = (resultado != null && resultado.subioDeNivel)
+        ? '\n\n¡Subiste al nivel ${resultado.nivelNuevo}!'
+        : '';
 
     showDialog(
       context: context,
@@ -218,7 +355,7 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
           ),
           content: Text(
             'Respuestas correctas: $correctas de ${partes.length}\n\n'
-            'Puntuación: $puntos puntos',
+            'Puntuación: $puntos puntos$mensajeXp$mensajeNivel',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18, color: Color(0xFF3D2918)),
           ),

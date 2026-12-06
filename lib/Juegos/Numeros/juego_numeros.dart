@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
-
+import 'package:Mayitas/Services/audio_service.dart';
+import 'package:Mayitas/Services/progreso_service.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,14 +14,25 @@ import 'package:flutter/services.dart';
 // la opción correcta. Cada opción muestra:
 //   - el número normal (3)
 //   - el número maya con puntos y barras (• • •)
-//   - su nombre en maya (Óox)
+//   - su nombre en maya (Óox) y su traducción en español (Tres)
+// Los nombres y traducciones se cargan desde Firebase (Vocabulario/Números).
 // Son 10 rondas; cada número del 1 al 10 sale una vez.
 // =====================================================
 
 class NumeroMaya {
   final int valor;
   final String maya;
-  const NumeroMaya(this.valor, this.maya);
+  final String traduccion;
+  final String pronunciacion;
+  final String audio;
+
+  const NumeroMaya(
+    this.valor,
+    this.maya,
+    this.traduccion, {
+    this.pronunciacion = '',
+    this.audio = '',
+  });
 }
 
 class JuegoNumeros extends StatefulWidget {
@@ -34,21 +47,34 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
 
   static const String imagenFondo = 'assets/Fondos/FondoJuego.png';
   static const String imagenBorde = 'assets/Fondos/borde.png';
+  bool _xpGuardado = false;
 
-  // Números del 1 al 10 en maya.
-  // Revisar la escritura con una fuente lingüística antes de publicar.
-  static const List<NumeroMaya> numeros = [
-    NumeroMaya(1, 'Jun'),
-    NumeroMaya(2, "Ka'a"),
-    NumeroMaya(3, 'Óox'),
-    NumeroMaya(4, 'Kan'),
-    NumeroMaya(5, "Jo'"),
-    NumeroMaya(6, 'Wak'),
-    NumeroMaya(7, 'Uk'),
-    NumeroMaya(8, 'Waxak'),
-    NumeroMaya(9, 'Bolon'),
-    NumeroMaya(10, 'Lajun'),
+  // Respaldo local en caso de no haber conexión a Firebase.
+  static const List<NumeroMaya> _numerosRespaldo = [
+    NumeroMaya(1, 'Jun', 'Uno'),
+    NumeroMaya(2, "Ka'a", 'Dos'),
+    NumeroMaya(3, 'Óox', 'Tres'),
+    NumeroMaya(4, 'Kan', 'Cuatro'),
+    NumeroMaya(5, "Jo'", 'Cinco'),
+    NumeroMaya(6, 'Wak', 'Seis'),
+    NumeroMaya(7, 'Uk', 'Siete'),
+    NumeroMaya(8, 'Waxak', 'Ocho'),
+    NumeroMaya(9, 'Bolon', 'Nueve'),
+    NumeroMaya(10, 'Lajun', 'Diez'),
   ];
+
+  static const Map<String, int> _traduccionAValor = {
+    'uno': 1,
+    'dos': 2,
+    'tres': 3,
+    'cuatro': 4,
+    'cinco': 5,
+    'seis': 6,
+    'siete': 7,
+    'ocho': 8,
+    'nueve': 9,
+    'diez': 10,
+  };
 
   // Dibujos que se pueden contar (en cada ronda sale uno al azar).
   static const List<String> dibujos = [
@@ -60,6 +86,7 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
   // ---------- Estado ----------
 
   final Random _random = Random();
+  List<NumeroMaya> _numeros = List<NumeroMaya>.from(_numerosRespaldo);
   List<int> _rondas = []; // orden de los números (1..10 revueltos)
   int _ronda = 0; // índice de la ronda actual
   List<int> _opciones = []; // 3 opciones de la ronda
@@ -82,17 +109,76 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
   @override
   void initState() {
     super.initState();
+
     _prepararPartida();
+    _cargarNumerosDesdeFirebase();
+    AudioService.instance.reproducirMusica('music/numeros.mp3');
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
   }
 
+  /// Carga los números y sus traducciones desde Realtime Database
+  /// en la ruta `Vocabulario/Números`.
+  Future<void> _cargarNumerosDesdeFirebase() async {
+    try {
+      final snapshot =
+          await FirebaseDatabase.instance.ref('Vocabulario/Números').get();
+      if (!snapshot.exists || snapshot.value is! Map) return;
+
+      final mapa = snapshot.value as Map<dynamic, dynamic>;
+      final porValor = <int, NumeroMaya>{
+        for (final n in _numerosRespaldo) n.valor: n,
+      };
+
+      mapa.forEach((clave, raw) {
+        if (raw is! Map) return;
+
+        final maya = (raw['Maya'] ?? clave).toString().trim();
+        final traduccion =
+            (raw['Traducción'] ?? raw['Traduccion'] ?? '').toString().trim();
+        final pronunciacion =
+            (raw['Pronunciación'] ?? raw['Pronunciacion'] ?? '')
+                .toString()
+                .trim();
+        final audio = (raw['Audio'] ?? '').toString().trim();
+
+        final valorRaw = raw['Valor'] ?? raw['valor'];
+        final int? valor = valorRaw is num
+            ? valorRaw.toInt()
+            : _traduccionAValor[traduccion.toLowerCase()];
+
+        if (valor != null && maya.isNotEmpty) {
+          porValor[valor] = NumeroMaya(
+            valor,
+            maya,
+            traduccion.isNotEmpty
+                ? traduccion
+                : (porValor[valor]?.traduccion ?? '$valor'),
+            pronunciacion: pronunciacion,
+            audio: audio,
+          );
+        }
+      });
+
+      final listaActualizada = porValor.values.toList()
+        ..sort((a, b) => a.valor.compareTo(b.valor));
+
+      if (!mounted) return;
+      setState(() {
+        _numeros = listaActualizada;
+      });
+    } catch (e) {
+      debugPrint('JuegoNumeros: error al cargar Vocabulario/Números: $e');
+    }
+  }
+
   @override
   void dispose() {
     _timerRonda?.cancel();
     _timerMensaje?.cancel();
+     AudioService.instance.reproducirMusica('music/menu.mp3');
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -103,10 +189,11 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
   // ---------- Lógica ----------
 
   void _prepararPartida() {
-    _rondas = [for (final n in numeros) n.valor]..shuffle(_random);
+    _rondas = [for (final n in _numeros) n.valor]..shuffle(_random);
     _ronda = 0;
     _puntos = 0;
     _errores = 0;
+    _xpGuardado = false;
     _prepararRonda();
   }
 
@@ -115,7 +202,7 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
 
     // Distractores cercanos (±3) para que el niño realmente cuente.
     final cercanos = [
-      for (final x in numeros)
+      for (final x in _numeros)
         if (x.valor != n && (x.valor - n).abs() <= 3) x.valor
     ]..shuffle(_random);
 
@@ -134,21 +221,21 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
     setState(_prepararPartida);
   }
 
-  NumeroMaya _datos(int valor) => numeros.firstWhere((x) => x.valor == valor);
+  NumeroMaya _datos(int valor) => _numeros.firstWhere((x) => x.valor == valor);
 
   void _elegir(int valor) {
     if (_bloqueado || _descartadas.contains(valor)) return;
 
     if (valor == _numeroActual) {
       HapticFeedback.lightImpact();
-      final maya = _datos(valor).maya;
+      final datos = _datos(valor);
       setState(() {
         _acertada = valor;
         _bloqueado = true;
         _puntos += _descartadas.isEmpty ? 10 : 5; // menos puntos si falló antes
       });
       _ponerMensaje(
-        '¡Muy bien! Son $valor: $maya.',
+        '¡Muy bien! Son $valor: ${datos.maya} (${datos.traduccion}).',
         const Color(0xFF1B5E20),
         temporal: false,
       );
@@ -200,8 +287,26 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
     return 1;
   }
 
-  void _mostrarResultado() {
+  Future<void> _mostrarResultado() async {
     final estrellas = _estrellas;
+    final int xpGanados = _puntos;
+    ResultadoXp? resultado;
+
+    if (!_xpGuardado && xpGanados > 0) {
+      _xpGuardado = true;
+      try {
+        resultado = await ProgresoService.sumarExperiencia(xpGanados);
+      } catch (e) {
+        debugPrint('Error al guardar experiencia: $e');
+      }
+    }
+
+    if (!mounted) return;
+
+    final String mensajeNivel = (resultado != null && resultado.subioDeNivel)
+        ? '\n¡Subiste al nivel ${resultado.nivelNuevo}!'
+        : '';
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -238,7 +343,8 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
               const SizedBox(height: 8),
               Text(
                 '¡Contaste del 1 al 10 en maya!\n'
-                'Puntos: $_puntos   ·   Errores: $_errores',
+                'Puntos: $_puntos   ·   Errores: $_errores\n\n'
+                '+$xpGanados XP$mensajeNivel',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, color: Color(0xFF3D2918)),
               ),
@@ -521,18 +627,34 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
                   ),
                 ),
                 SizedBox(width: alto * 0.15),
-                // Nombre en maya
+                // Nombre en maya y traducción en español
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      datos.maya,
-                      style: TextStyle(
-                        fontSize: alto * 0.4,
-                        fontWeight: FontWeight.bold,
-                        color: colorNumero,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          datos.maya,
+                          style: TextStyle(
+                            fontSize: alto * 0.35,
+                            fontWeight: FontWeight.bold,
+                            color: colorNumero,
+                            height: 1.05,
+                          ),
+                        ),
+                        Text(
+                          datos.traduccion,
+                          style: TextStyle(
+                            fontSize: alto * 0.22,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF7A5327),
+                            height: 1.05,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

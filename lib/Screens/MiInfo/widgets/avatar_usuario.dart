@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 /// Foto de perfil redonda del usuario.
@@ -16,6 +17,14 @@ class AvatarUsuario extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? enlace = url;
+    final Widget fallback = Container(
+      color: Colors.white.withValues(alpha: 0.9),
+      child: Icon(
+        Icons.person,
+        color: Colors.black54,
+        size: tamano * 0.55,
+      ),
+    );
 
     final Widget retrato = Container(
       width: tamano,
@@ -28,27 +37,14 @@ class AvatarUsuario extends StatelessWidget {
           width: tamano,
           height: tamano,
           child: (enlace == null || enlace.isEmpty)
-              ? Container(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  child: Icon(
-                    Icons.person,
-                    color: Colors.black54,
-                    size: tamano * 0.55,
-                  ),
-                )
-              : Image.network(
-                  enlace,
+              ? fallback
+              : CachedNetworkImage(
+                  imageUrl: enlace,
                   fit: BoxFit.cover,
                   width: tamano,
                   height: tamano,
-                  errorBuilder: (_, _, _) => Container(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    child: Icon(
-                      Icons.person,
-                      color: Colors.black54,
-                      size: tamano * 0.55,
-                    ),
-                  ),
+                  placeholder: (_, _) => fallback,
+                  errorWidget: (_, _, _) => fallback,
                 ),
         ),
       ),
