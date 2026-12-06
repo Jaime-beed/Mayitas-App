@@ -3,13 +3,22 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../Screen_temporal/pantalla_carga.dart';
+
 import 'package:Mayitas/Juegos/PartesCuerpo/jueguito_cuerpo.dart';
 import 'package:Mayitas/Juegos/JuegosColores/jueguito_clasifica.dart';
 import 'package:Mayitas/Juegos/Numeros/juego_numeros.dart';
+<<<<<<< HEAD
 import 'package:Mayitas/Juegos/Saludos/juego_saludos_colorear.dart';
+=======
+import 'package:Mayitas/Juegos/JuegosAnimales/juego_memorama.dart';
+
+>>>>>>> 21023f6c970c668ae662bb5707430fcd5ffba844
 import '../Services/auth_SigIng_Google.dart';
+
 import 'package:firebase_database/firebase_database.dart';
+
 import '../Services/progreso_service.dart';
 import '../Services/audio_service.dart'; // NUEVO: música y efectos
 import 'MiInfo/mi_info_screen.dart';
@@ -108,8 +117,9 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   const Text('Volumen de la música', style: estilo),
                   Slider(
                     value: audio.volumenMusica,
-                    onChanged:
-                        audio.musicaSilenciada ? null : audio.setVolumenMusica,
+                    onChanged: audio.musicaSilenciada
+                        ? null
+                        : audio.setVolumenMusica,
                   ),
                   const Divider(),
 
@@ -190,12 +200,14 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               stream: _perfilStream,
                               builder: (context, snap) {
                                 final raw = snap.data?.snapshot.value;
-                                final datos =
-                                    raw is Map ? raw : <dynamic, dynamic>{};
+                                final datos = raw is Map
+                                    ? raw
+                                    : <dynamic, dynamic>{};
 
                                 // Experiencia -> nivel y progreso
                                 final info = ProgresoService.calcular(
-                                    ProgresoService.leerExperiencia(raw));
+                                  ProgresoService.leerExperiencia(raw),
+                                );
 
                                 // Nombre: el de la base de datos, y si no hay, el de Google
                                 final guardado =
@@ -211,8 +223,8 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                                 final avatar = datos['avatar_url'] as String?;
                                 final foto =
                                     (avatar != null && avatar.isNotEmpty)
-                                        ? avatar
-                                        : usuario.photoURL;
+                                    ? avatar
+                                    : usuario.photoURL;
 
                                 return _BarraPerfil(
                                   nombre: nombreBarra,
@@ -236,7 +248,8 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                             onTap: () async {
                               await Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                    builder: (_) => const MiInfoScreen()),
+                                  builder: (_) => const MiInfoScreen(),
+                                ),
                               );
                               if (mounted) _leerAvatar();
                             },
@@ -246,7 +259,10 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                                 color: Color(0xFFFFF3DC),
                                 shape: BoxShape.circle,
                               ),
-                              child: AvatarUsuario(tamano: h * 0.07, url: _avatarUrl),
+                              child: AvatarUsuario(
+                                tamano: h * 0.07,
+                                url: _avatarUrl,
+                              ),
                             ),
                           ),
                           SizedBox(
@@ -363,7 +379,13 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                                 ),
                               ),
                               // TODO: Aquí mandas al juego de Animales.
-                              onTap: () {},
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const JuegoMemorama(),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           // ---------- Módulo: Números ----------

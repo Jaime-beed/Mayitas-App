@@ -89,8 +89,21 @@ flutter:
     - assets/Botones/boton_inicio.png
     - assets/Botones/boton_verificar.png
     - assets/Personajes/nina.png
+<<<<<<< HEAD
     #para el juego de saludos (colorear)
     - assets/Saludos/
+=======
+    - assets/animales/Ayiin-SF.png
+    - assets/animales/Baalam-SF.png
+    - assets/animales/Chak mool-SF.png
+    - assets/animales/Chúuy-SF.png
+    - assets/animales/Kej-SF.png
+    - assets/animales/Maax-SF.png
+    - assets/animales/Och-SF.png
+    - assets/animales/Toh-SF.png
+    - assets/animales/Tolok-SF.png
+    - assets/animales/Tarjeta Detras Cuadrado.jpg
+>>>>>>> 21023f6c970c668ae662bb5707430fcd5ffba844
 
 
   fonts:
