@@ -88,6 +88,16 @@ flutter:
     - assets/Botones/boton_inicio.png
     - assets/Botones/boton_verificar.png
     - assets/Personajes/nina.png
+    - assets/animales/Ayiin-SF.png
+    - assets/animales/Baalam-SF.png
+    - assets/animales/Chak mool-SF.png
+    - assets/animales/Chúuy-SF.png
+    - assets/animales/Kej-SF.png
+    - assets/animales/Maax-SF.png
+    - assets/animales/Och-SF.png
+    - assets/animales/Toh-SF.png
+    - assets/animales/Tolok-SF.png
+    - assets/animales/Tarjeta Detras Cuadrado.jpg
 
 
   fonts:
