@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,6 +37,7 @@ class AudioService extends ChangeNotifier with WidgetsBindingObserver {
   static const _kMuteEfectos = 'audio_mute_efectos';
 
   final AudioPlayer _musica = AudioPlayer();
+  final AudioPlayer _pronunciacion = AudioPlayer();
 
   double _volumenMusica = 0.5;
   bool _musicaSilenciada = false;
@@ -44,6 +46,7 @@ class AudioService extends ChangeNotifier with WidgetsBindingObserver {
 
   String? _pistaActual; // Ruta de la pista que está cargada
   bool _pausadaPorApp = false; // ¿Se pausó porque la app pasó a segundo plano?
+  bool _bajandoMusicaPorVoz = false; // Baja la música mientras suena una palabra
   Future<void>? _inicio; // Evita iniciar dos veces aunque lo llamen en paralelo
 
   // ---------------- Lectura del estado (para la interfaz) ----------------
@@ -56,6 +59,8 @@ class AudioService extends ChangeNotifier with WidgetsBindingObserver {
 
   // Volumen real que se le manda al reproductor (0 si está silenciado)
   double get _volMusicaEfectivo => _musicaSilenciada ? 0 : _volumenMusica;
+  double get _volMusicaActual =>
+      _bajandoMusicaPorVoz ? _volMusicaEfectivo * 0.25 : _volMusicaEfectivo;
 
   // ---------------- Inicio ----------------
   /// Carga lo guardado. Llamar una vez en main(), antes de runApp().
@@ -70,11 +75,19 @@ class AudioService extends ChangeNotifier with WidgetsBindingObserver {
     _efectosSilenciados = prefs.getBool(_kMuteEfectos) ?? false;
 
     await _musica.setReleaseMode(ReleaseMode.loop);
-    await _musica.setVolume(_volMusicaEfectivo);
+    await _musica.setVolume(_volMusicaActual);
+    await _pronunciacion.setReleaseMode(ReleaseMode.stop);
+    _pronunciacion.onPlayerComplete.listen((_) => _restaurarMusicaTrasVoz());
 
     // Pausa la música cuando la app se minimiza y la retoma al volver
     WidgetsBinding.instance.addObserver(this);
     notifyListeners();
+  }
+
+  Future<void> _restaurarMusicaTrasVoz() async {
+    if (!_bajandoMusicaPorVoz) return;
+    _bajandoMusicaPorVoz = false;
+    await _musica.setVolume(_volMusicaActual);
   }
 
   @override
@@ -113,7 +126,7 @@ class AudioService extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await _musica
           .setReleaseMode(repetir ? ReleaseMode.loop : ReleaseMode.stop);
-      await _musica.setVolume(_volMusicaEfectivo);
+      await _musica.setVolume(_volMusicaActual);
       await _musica.play(AssetSource(ruta));
       _pistaActual = ruta;
       _pausadaPorApp = false;
@@ -158,18 +171,68 @@ class AudioService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // ---------------- Pronunciación (Firebase / URL / asset) ----------------
+  /// Reproduce el audio de una palabra del vocabulario (URL `https://`,
+  /// ruta `gs://` de Firebase Storage o asset local).
+  ///
+  /// Si [ruta] está vacía no hace nada. Si ya estaba sonando otra palabra,
+  /// la reemplaza para evitar que se encimen y baja suavemente la música de
+  /// fondo mientras dura la pronunciación.
+  Future<void> reproducirPronunciacion(String ruta) async {
+    final limpia = ruta.trim();
+    if (limpia.isEmpty) return;
+
+    await iniciar();
+    if (_efectosSilenciados || _volumenEfectos <= 0) return;
+
+    try {
+      await _pronunciacion.stop();
+
+      Source source;
+      if (limpia.startsWith('http://') || limpia.startsWith('https://')) {
+        source = UrlSource(limpia);
+      } else if (limpia.startsWith('gs://')) {
+        final downloadUrl =
+            await FirebaseStorage.instance.refFromURL(limpia).getDownloadURL();
+        source = UrlSource(downloadUrl);
+      } else {
+        final assetPath =
+            limpia.startsWith('assets/') ? limpia.substring(7) : limpia;
+        source = AssetSource(assetPath);
+      }
+
+      if (musicaSonando && !_bajandoMusicaPorVoz) {
+        _bajandoMusicaPorVoz = true;
+        await _musica.setVolume(_volMusicaActual);
+      }
+
+      await _pronunciacion.play(source, volume: _volumenEfectos);
+    } catch (e) {
+      debugPrint('AudioService: no se pudo reproducir pronunciación "$limpia": $e');
+      await _restaurarMusicaTrasVoz();
+    }
+  }
+
+  /// Detiene cualquier audio de pronunciación en curso.
+  Future<void> detenerPronunciacion() async {
+    try {
+      await _pronunciacion.stop();
+    } catch (_) {}
+    await _restaurarMusicaTrasVoz();
+  }
+
   // ---------------- Volumen y silencio ----------------
   Future<void> setVolumenMusica(double v) async {
     _volumenMusica = v.clamp(0.0, 1.0).toDouble();
     notifyListeners();
-    await _musica.setVolume(_volMusicaEfectivo);
+    await _musica.setVolume(_volMusicaActual);
     await _guardar();
   }
 
   Future<void> setMusicaSilenciada(bool silenciar) async {
     _musicaSilenciada = silenciar;
     notifyListeners();
-    await _musica.setVolume(_volMusicaEfectivo);
+    await _musica.setVolume(_volMusicaActual);
     await _guardar();
   }
 

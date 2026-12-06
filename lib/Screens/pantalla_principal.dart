@@ -327,9 +327,6 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               color: const Color(0xFFFFC928),
                               colorBorde: const Color(0xFFFFF0B3),
                               colorTitulo: const Color(0xFFB86E00),
-                              colorPildora: const Color(0xFFD99A00),
-                              hechas: 1,
-                              total: 5,
                               h: h,
                               imagen: Icon(
                                 Icons.palette,
@@ -353,14 +350,16 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               color: const Color(0xFF5CC33A),
                               colorBorde: const Color(0xFFD6F2C4),
                               colorTitulo: Colors.white,
-                              colorPildora: const Color(0xFF3F9A24),
-                              hechas: 0,
-                              total: 5,
                               h: h,
                               imagen: ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
                                 child: CachedNetworkImage(
                                   imageUrl: 'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Personajes%2Fjaguar_sentados.png?alt=media&token=88604e13-d5e9-48c0-b762-5f3b37891868',
+                                  errorWidget: (_, _, _) => Icon(
+                                    Icons.pets,
+                                    color: Colors.white,
+                                    size: h * 0.2,
+                                  ),
                                 ),
                               ),
                               // TODO: Aquí mandas al juego de Animales.
@@ -375,16 +374,14 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               color: const Color(0xFF2FA4F5),
                               colorBorde: const Color(0xFFC4E6FF),
                               colorTitulo: Colors.white,
-                              colorPildora: const Color(0xFF1C7FC4),
-                              hechas: 0,
-                              total: 5,
                               h: h,
                               imagen: const _Numeros123(),
-                              // TODO: Aquí mandas al juego de Números.
                               onTap: () {
                                 Navigator.of(context).push(
-       MaterialPageRoute(builder: (_) => const JuegoNumeros()),
-     );
+                                  MaterialPageRoute(
+                                    builder: (_) => const JuegoNumeros(),
+                                  ),
+                                );
                               },
                             ),
                           ),
@@ -396,9 +393,6 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               color: const Color(0xFF9B6BE0),
                               colorBorde: const Color(0xFFE3D4F7),
                               colorTitulo: Colors.white,
-                              colorPildora: const Color(0xFF7448B8),
-                              hechas: 0,
-                              total: 5,
                               h: h,
                               imagen: Icon(
                                 Icons.forum,
@@ -423,9 +417,6 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               color: const Color(0xFF00B0A0),
                               colorBorde: const Color(0xFFB8EEE8),
                               colorTitulo: Colors.white,
-                              colorPildora: const Color(0xFF008577),
-                              hechas: 0,
-                              total: 5,
                               h: h,
                               imagen: Icon(
                                 Icons.accessibility_new,
@@ -433,7 +424,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                                 size: h * 0.2,
                               ),
                               // AQUÍ se manda al juego de Partes del cuerpo.
-                              // El widget JueguitoCuerpo vive en:
+                              // El widget JuegoPartesCuerpo vive en:
                               // lib/Juegos/PartesCuerpo/jueguito_cuerpo.dart
                               onTap: () {
                                 Navigator.of(context).push(
@@ -452,10 +443,6 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                               color: const Color(0xFFFF7A59),
                               colorBorde: const Color(0xFFFFD9CE),
                               colorTitulo: Colors.white,
-                              colorPildora: const Color(0xFFD05636),
-                              hechas: 0,
-                              total: 50,
-                              etiqueta: 'palabras',
                               h: h,
                               imagen: Icon(
                                 Icons.menu_book,
@@ -692,11 +679,7 @@ class ModuloCard extends StatelessWidget {
   final Color color;
   final Color colorBorde;
   final Color colorTitulo;
-  final Color colorPildora;
   final Widget imagen;
-  final int hechas;
-  final int total;
-  final String etiqueta;
   final double h;
   final VoidCallback onTap;
 
@@ -706,11 +689,7 @@ class ModuloCard extends StatelessWidget {
     required this.color,
     required this.colorBorde,
     required this.colorTitulo,
-    required this.colorPildora,
     required this.imagen,
-    required this.hechas,
-    required this.total,
-    this.etiqueta = 'lecciones',
     required this.h,
     required this.onTap,
   });
@@ -752,48 +731,20 @@ class ModuloCard extends StatelessWidget {
                     child: FittedBox(fit: BoxFit.contain, child: imagen),
                   ),
                 ),
-                SizedBox(height: h * 0.01),
+                SizedBox(height: h * 0.014),
                 Text(
                   titulo,
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: h * 0.04,
+                    fontSize: h * 0.042,
                     fontWeight: FontWeight.bold,
                     height: 1.1,
                     color: colorTitulo,
                   ),
                 ),
-                SizedBox(height: h * 0.012),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: h * 0.03,
-                    vertical: h * 0.01,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorPildora,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.star,
-                        size: h * 0.035,
-                        color: const Color(0xFFFFE07A),
-                      ),
-                      SizedBox(width: h * 0.01),
-                      Text(
-                        '$hechas/$total $etiqueta',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: h * 0.028,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                SizedBox(height: h * 0.008),
               ],
             ),
           ),

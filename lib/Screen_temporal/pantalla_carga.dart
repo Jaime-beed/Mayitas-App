@@ -138,7 +138,7 @@ Widget build(BuildContext context) {
                 height: 200,
                 decoration: const BoxDecoration(
                   image: DecorationImage(
-                    image: AssetImage('assets/Logos/logo_principal.png'),
+                    image: AssetImage('assets/Logos/Logo_Principal.png'),
                     fit: BoxFit.contain,
                   ),
                 ),

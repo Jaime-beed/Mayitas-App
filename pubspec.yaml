@@ -72,7 +72,7 @@ flutter:
 
   assets:
     - assets/Fondos/fondo_principal.jpg
-    - assets/Logos/logo_principal.png
+    - assets/Logos/Logo_Principal.png
     - 'assets/Fondos/fondo_carga.jpg'
     - assets/Fondos/Fondo_Menu.jpg
     - assets/Logos/Logo_letras_decorado.png

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:Mayitas/Services/audio_service.dart';
 import 'package:Mayitas/Services/progreso_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,9 +14,9 @@ import 'package:flutter/services.dart';
 // En cada ronda aparecen varios dibujos. El niño los cuenta y toca
 // la opción correcta. Cada opción muestra:
 //   - el número normal (3)
-//   - el número maya con puntos y barras (• • •)
+//   - la imagen del símbolo maya desde Firebase (Vocabulario/Números)
 //   - su nombre en maya (Óox) y su traducción en español (Tres)
-// Los nombres y traducciones se cargan desde Firebase (Vocabulario/Números).
+// Los nombres, imágenes y traducciones se cargan desde Firebase.
 // Son 10 rondas; cada número del 1 al 10 sale una vez.
 // =====================================================
 
@@ -23,6 +24,7 @@ class NumeroMaya {
   final int valor;
   final String maya;
   final String traduccion;
+  final String imagen;
   final String pronunciacion;
   final String audio;
 
@@ -30,6 +32,7 @@ class NumeroMaya {
     this.valor,
     this.maya,
     this.traduccion, {
+    this.imagen = '',
     this.pronunciacion = '',
     this.audio = '',
   });
@@ -51,16 +54,76 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
 
   // Respaldo local en caso de no haber conexión a Firebase.
   static const List<NumeroMaya> _numerosRespaldo = [
-    NumeroMaya(1, 'Jun', 'Uno'),
-    NumeroMaya(2, "Ka'a", 'Dos'),
-    NumeroMaya(3, 'Óox', 'Tres'),
-    NumeroMaya(4, 'Kan', 'Cuatro'),
-    NumeroMaya(5, "Jo'", 'Cinco'),
-    NumeroMaya(6, 'Wak', 'Seis'),
-    NumeroMaya(7, 'Uk', 'Siete'),
-    NumeroMaya(8, 'Waxak', 'Ocho'),
-    NumeroMaya(9, 'Bolon', 'Nueve'),
-    NumeroMaya(10, 'Lajun', 'Diez'),
+    NumeroMaya(
+      1,
+      'Jun',
+      'Uno',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F1.webp?alt=media&token=23d62d8f-be35-4ad2-b168-f2fcaaf3d57f',
+    ),
+    NumeroMaya(
+      2,
+      "Ka'a",
+      'Dos',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F2.webp?alt=media&token=a15b1c48-9fd6-476e-aafe-be7b5e9e3a60',
+    ),
+    NumeroMaya(
+      3,
+      'Óox',
+      'Tres',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F3.webp?alt=media&token=1e0b00f8-ad57-41e7-8f72-7b4fcff416fb',
+    ),
+    NumeroMaya(
+      4,
+      'Kan',
+      'Cuatro',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F4.webp?alt=media&token=fefbc847-1897-4a6e-935d-d23ec0563072',
+    ),
+    NumeroMaya(
+      5,
+      "Jo'",
+      'Cinco',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F5.webp?alt=media&token=6eb9ca18-255f-4a4e-b825-db0db456ddae',
+    ),
+    NumeroMaya(
+      6,
+      'Wak',
+      'Seis',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F6.webp?alt=media&token=65ad5988-29c8-4619-9670-19a85c6f8374',
+    ),
+    NumeroMaya(
+      7,
+      'Uk',
+      'Siete',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F7.webp?alt=media&token=5413f813-380a-48f8-8044-494e231a84e3',
+    ),
+    NumeroMaya(
+      8,
+      'Waxak',
+      'Ocho',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F8.webp?alt=media&token=02230546-a277-4833-83fb-c35894871d71',
+    ),
+    NumeroMaya(
+      9,
+      'Bolon',
+      'Nueve',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F9.webp?alt=media&token=7b3c79b6-fe0e-4596-a874-a8ed5cd728a0',
+    ),
+    NumeroMaya(
+      10,
+      'Lajun',
+      'Diez',
+      imagen:
+          'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/numeros%2F10.webp?alt=media&token=90239a1c-5b9c-4a47-a7fd-b798e0902d26',
+    ),
   ];
 
   static const Map<String, int> _traduccionAValor = {
@@ -138,11 +201,13 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
         final maya = (raw['Maya'] ?? clave).toString().trim();
         final traduccion =
             (raw['Traducción'] ?? raw['Traduccion'] ?? '').toString().trim();
+        final imagen =
+            (raw['Imagen'] ?? raw['imagen'] ?? '').toString().trim();
         final pronunciacion =
             (raw['Pronunciación'] ?? raw['Pronunciacion'] ?? '')
                 .toString()
                 .trim();
-        final audio = (raw['Audio'] ?? '').toString().trim();
+        final audio = (raw['Audio'] ?? raw['audio'] ?? '').toString().trim();
 
         final valorRaw = raw['Valor'] ?? raw['valor'];
         final int? valor = valorRaw is num
@@ -156,6 +221,9 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
             traduccion.isNotEmpty
                 ? traduccion
                 : (porValor[valor]?.traduccion ?? '$valor'),
+            imagen: imagen.isNotEmpty
+                ? imagen
+                : (porValor[valor]?.imagen ?? ''),
             pronunciacion: pronunciacion,
             audio: audio,
           );
@@ -178,7 +246,8 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
   void dispose() {
     _timerRonda?.cancel();
     _timerMensaje?.cancel();
-     AudioService.instance.reproducirMusica('music/menu.mp3');
+    AudioService.instance.detenerPronunciacion();
+    AudioService.instance.reproducirMusica('music/menu.mp3');
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -229,6 +298,7 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
     if (valor == _numeroActual) {
       HapticFeedback.lightImpact();
       final datos = _datos(valor);
+      AudioService.instance.reproducirPronunciacion(datos.audio);
       setState(() {
         _acertada = valor;
         _bloqueado = true;
@@ -313,6 +383,11 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
       builder: (contexto) {
         return AlertDialog(
           backgroundColor: const Color(0xFFF7E0B0),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+          contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: Text(
@@ -321,34 +396,40 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
             style: const TextStyle(
               color: Color(0xFF59371E),
               fontWeight: FontWeight.bold,
-              fontSize: 26,
+              fontSize: 22,
             ),
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (int i = 0; i < 3; i++)
-                    Icon(
-                      i < estrellas
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: Colors.amber.shade700,
-                      size: 48,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '¡Contaste del 1 al 10 en maya!\n'
-                'Puntos: $_puntos   ·   Errores: $_errores\n\n'
-                '+$xpGanados XP$mensajeNivel',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 17, color: Color(0xFF3D2918)),
-              ),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (int i = 0; i < 3; i++)
+                      Icon(
+                        i < estrellas
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: Colors.amber.shade700,
+                        size: 38,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '¡Contaste del 1 al 10 en maya!\n'
+                  'Puntos: $_puntos   ·   Errores: $_errores\n'
+                  '+$xpGanados XP$mensajeNivel',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    height: 1.25,
+                    color: Color(0xFF3D2918),
+                  ),
+                ),
+              ],
+            ),
           ),
           actionsAlignment: MainAxisAlignment.center,
           actions: [
@@ -618,13 +699,32 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
                   ),
                 ),
                 SizedBox(width: alto * 0.1),
-                // Número maya
+                // Imagen del símbolo maya desde la base de datos (con respaldo dibujado si falla)
                 SizedBox(
-                  width: alto * 0.9,
-                  height: alto * 0.7,
-                  child: CustomPaint(
-                    painter: PintorNumeroMaya(valor, color: colorNumero),
-                  ),
+                  width: alto * 0.92,
+                  height: alto * 0.78,
+                  child: datos.imagen.isNotEmpty
+                      ? CachedNetworkImage(
+                          imageUrl: datos.imagen,
+                          fit: BoxFit.contain,
+                          placeholder: (_, _) => Center(
+                            child: SizedBox(
+                              width: alto * 0.3,
+                              height: alto * 0.3,
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF8A6238),
+                              ),
+                            ),
+                          ),
+                          errorWidget: (_, _, _) => CustomPaint(
+                            painter:
+                                PintorNumeroMaya(valor, color: colorNumero),
+                          ),
+                        )
+                      : CustomPaint(
+                          painter: PintorNumeroMaya(valor, color: colorNumero),
+                        ),
                 ),
                 SizedBox(width: alto * 0.15),
                 // Nombre en maya y traducción en español

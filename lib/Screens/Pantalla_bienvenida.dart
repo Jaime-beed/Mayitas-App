@@ -476,7 +476,7 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                       );
                     },
                     errorBuilder: (_, __, ___) => Image.asset(
-                      'assets/Logos/logo_principal.png',
+                      'assets/Logos/Logo_Principal.png',
                       height: 280,
                       fit: BoxFit.contain,
                     ),

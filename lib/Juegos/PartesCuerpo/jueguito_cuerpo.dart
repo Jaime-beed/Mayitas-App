@@ -178,7 +178,7 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
             (raw['Pronunciación'] ?? raw['Pronunciacion'] ?? '')
                 .toString()
                 .trim();
-        final audio = (raw['Audio'] ?? '').toString().trim();
+        final audio = (raw['Audio'] ?? raw['audio'] ?? '').toString().trim();
 
         final id = _traduccionAId[traduccion.toLowerCase()];
         if (id != null && porId.containsKey(id) && maya.isNotEmpty) {
@@ -192,24 +192,45 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
         }
       });
 
-      // En maya, K'ab abarca mano/brazo y Ook abarca pie/pierna.
-      // Si Firebase solo trae Mano o Pie, sincronizamos la palabra maya con Brazo/Pierna.
-      if (actualizados.contains('mano') && !actualizados.contains('brazo')) {
-        final mano = porId['mano']!;
-        porId['brazo'] = porId['brazo']!.copiarCon(
-          palabra: mano.palabra,
-          pronunciacion: mano.pronunciacion,
-          audio: mano.audio,
-        );
+      // En maya, K'ab abarca mano/brazo y Ook abarca pie/pierna: comparten
+      // palabra maya, pronunciación y audio, conservando su significado en español.
+      void compartirRecursosMaya(String principalId, String parId) {
+        final principal = porId[principalId];
+        final par = porId[parId];
+        if (principal == null || par == null) return;
+
+        if (actualizados.contains(principalId) && !actualizados.contains(parId)) {
+          porId[parId] = par.copiarCon(
+            palabra: principal.palabra,
+            pronunciacion: principal.pronunciacion,
+            audio: principal.audio,
+          );
+        } else if (actualizados.contains(parId) &&
+            !actualizados.contains(principalId)) {
+          porId[principalId] = principal.copiarCon(
+            palabra: par.palabra,
+            pronunciacion: par.pronunciacion,
+            audio: par.audio,
+          );
+        } else {
+          final audioCompartido =
+              principal.audio.isNotEmpty ? principal.audio : par.audio;
+          final pronCompartida = principal.pronunciacion.isNotEmpty
+              ? principal.pronunciacion
+              : par.pronunciacion;
+          porId[principalId] = principal.copiarCon(
+            audio: audioCompartido,
+            pronunciacion: pronCompartida,
+          );
+          porId[parId] = par.copiarCon(
+            audio: audioCompartido,
+            pronunciacion: pronCompartida,
+          );
+        }
       }
-      if (actualizados.contains('pie') && !actualizados.contains('pierna')) {
-        final pie = porId['pie']!;
-        porId['pierna'] = porId['pierna']!.copiarCon(
-          palabra: pie.palabra,
-          pronunciacion: pie.pronunciacion,
-          audio: pie.audio,
-        );
-      }
+
+      compartirRecursosMaya('mano', 'brazo');
+      compartirRecursosMaya('pie', 'pierna');
 
       if (!mounted) return;
       setState(() {
@@ -224,6 +245,7 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
 
   @override
   void dispose() {
+    AudioService.instance.detenerPronunciacion();
     AudioService.instance.reproducirMusica('music/menu.mp3');
     // Regresamos a la pantalla principal en horizontal (igual que ella pidió).
     SystemChrome.setPreferredOrientations([
@@ -231,6 +253,18 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
       DeviceOrientation.landscapeRight,
     ]);
     super.dispose();
+  }
+
+  void _reproducirAudioParte(ParteCuerpo p) {
+    // Busca la versión más actualizada (y respaldo en su par si comparte palabra maya).
+    String ruta = parte(p.id).audio;
+    if (ruta.isEmpty) {
+      if (p.id == 'brazo') ruta = parte('mano').audio;
+      if (p.id == 'mano') ruta = parte('brazo').audio;
+      if (p.id == 'pierna') ruta = parte('pie').audio;
+      if (p.id == 'pie') ruta = parte('pierna').audio;
+    }
+    AudioService.instance.reproducirPronunciacion(ruta);
   }
 
   // ---------- Utilidades de layout ----------
@@ -434,7 +468,7 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
     );
   }
 
-  // Ficha que se puede arrastrar.
+  // Ficha que se puede arrastrar y reproduce su audio al tocarla.
   Widget fichaArrastrable(
     ParteCuerpo p, {
     required double ancho,
@@ -446,12 +480,19 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
     return Draggable<String>(
       data: p.id,
       maxSimultaneousDrags: juegoVerificado ? 0 : 1,
+      onDragStarted: () => _reproducirAudioParte(p),
       feedback: Material(
         color: Colors.transparent,
         child: ficha(p, ancho: ancho, alto: alto),
       ),
       childWhenDragging: Opacity(opacity: 0.3, child: hija),
-      child: GestureDetector(onTap: alTocar, child: hija),
+      child: GestureDetector(
+        onTap: () {
+          _reproducirAudioParte(p);
+          alTocar?.call();
+        },
+        child: hija,
+      ),
     );
   }
 

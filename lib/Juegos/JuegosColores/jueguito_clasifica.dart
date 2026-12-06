@@ -217,7 +217,7 @@ class _JuegoColoresState extends State<JuegoColores> {
             (raw['Pronunciación'] ?? raw['Pronunciacion'] ?? '')
                 .toString()
                 .trim();
-        final audio = (raw['Audio'] ?? '').toString().trim();
+        final audio = (raw['Audio'] ?? raw['audio'] ?? '').toString().trim();
 
         final id = _traduccionAId[traduccion.toLowerCase()];
         if (id != null && porId.containsKey(id) && maya.isNotEmpty) {
@@ -244,7 +244,8 @@ class _JuegoColoresState extends State<JuegoColores> {
   void dispose() {
     _timerDestello?.cancel();
     _timerResultado?.cancel();
-    AudioService.instance.reproducirMusica('music/menu.mp3'); 
+    AudioService.instance.detenerPronunciacion();
+    AudioService.instance.reproducirMusica('music/menu.mp3');
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -311,6 +312,9 @@ class _JuegoColoresState extends State<JuegoColores> {
         _canastaError = null;
       });
       _limpiarDestello();
+      if (_recogidos[c.id]!.length == porColor) {
+        AudioService.instance.reproducirPronunciacion(_canasta(c.id).audio);
+      }
       if (puntos == total) {
         _timerResultado?.cancel();
         _timerResultado = Timer(const Duration(milliseconds: 700), () {
