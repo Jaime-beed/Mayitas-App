@@ -21,6 +21,7 @@ import 'MiInfo/mi_info_screen.dart';
 import 'MiInfo/modelo/perfil_firebase.dart';
 import 'MiInfo/servicio/perfil_servicio.dart';
 import 'MiInfo/widgets/avatar_usuario.dart';
+import 'pantalla_diccionario.dart';
 
 const _crema = Color(0xFFFBE9CB);
 const _textoOscuro = Color(0xFF2E2E2E);
@@ -475,11 +476,13 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                                 color: Colors.white,
                                 size: h * 0.2,
                               ),
-                              // TODO: Aquí mandas a la pantalla de Diccionario. Ejemplo:
-                              // Navigator.of(context).push(
-                              //   MaterialPageRoute(builder: (_) => const Diccionario()),
-                              // );
-                              onTap: () {},
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const PantallaDiccionario(),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ],
