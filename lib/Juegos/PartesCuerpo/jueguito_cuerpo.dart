@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:Mayitas/Services/progreso_service.dart';
 import 'package:Mayitas/Services/audio_service.dart';
 
+import '../instrucciones_juego.dart';
+
 // =====================================================
 // JUEGO: PARTES DEL CUERPO EN MAYA (arrastrar y soltar)
 // Proyecto: Mayitas
@@ -151,6 +153,20 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      mostrarInstruccionesJuego(
+        context,
+        titulo: 'Partes del cuerpo en maya',
+        icono: Icons.accessibility_new_rounded,
+        color: const Color(0xFF00A395),
+        pasos: const [
+          'Toca o arrastra cada palabra en maya para escuchar cómo se pronuncia.',
+          'Coloca cada palabra en el cuadro que señala su parte del cuerpo.',
+          'Cuando coloques todas, toca "Verificar" para ver tu puntuación.',
+        ],
+      );
+    });
   }
 
   /// Carga las partes del cuerpo y sus traducciones desde Realtime Database
@@ -751,33 +767,7 @@ class _JuegoPartesCuerpoState extends State<JuegoPartesCuerpo> {
                               ),
                             ),
                             SizedBox(width: _fs(14)),
-                            // Instrucción
-                            Expanded(
-                              flex: 4,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.touch_app_rounded,
-                                      color: const Color(0xFF5B3A1E),
-                                      size: _fs(34)),
-                                  SizedBox(width: _fs(8)),
-                                  Expanded(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        'Arrastra cada palabra al cuadro\nde la parte del cuerpo que corresponde.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: _fs(19),
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF3D2918),
-                                          height: 1.15,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            const Spacer(flex: 4),
                             SizedBox(width: _fs(14)),
                             // Puntos
                             Container(

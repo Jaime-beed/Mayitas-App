@@ -7,6 +7,8 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../instrucciones_juego.dart';
+
 // =====================================================
 // JUEGO: ¿CUÁNTOS HAY? (números del 1 al 10 en maya)
 // Proyecto: Mayitas
@@ -144,8 +146,6 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
     '🐢', '🍎', '⭐', '🐟', '🌻', '🐤', '🦋', '🍌', '🐸', '🌽', '🐝', '🌸',
   ];
 
-  static const String instruccion = 'Cuenta los dibujos y toca el número.';
-
   // ---------- Estado ----------
 
   final Random _random = Random();
@@ -161,7 +161,7 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
   int _puntos = 0;
   int _errores = 0;
 
-  String _mensaje = instruccion;
+  String _mensaje = '';
   Color _colorMensaje = const Color(0xFF3D2918);
   Timer? _timerRonda;
   Timer? _timerMensaje;
@@ -180,6 +180,20 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      mostrarInstruccionesJuego(
+        context,
+        titulo: '¿Cuántos hay?',
+        icono: Icons.pin_rounded,
+        color: const Color(0xFF2FA4F5),
+        pasos: const [
+          'Cuenta cuántos dibujos aparecen en el cuadro.',
+          'Toca la tarjeta con el número correcto en maya.',
+          'Al acertar escucharás cómo se pronuncia el número en maya.',
+        ],
+      );
+    });
   }
 
   /// Carga los números y sus traducciones desde Realtime Database
@@ -280,7 +294,7 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
     _descartadas.clear();
     _acertada = null;
     _bloqueado = false;
-    _mensaje = instruccion;
+    _mensaje = '';
     _colorMensaje = const Color(0xFF3D2918);
   }
 
@@ -345,7 +359,7 @@ class _JuegoNumerosState extends State<JuegoNumeros> {
     _timerMensaje = Timer(const Duration(milliseconds: 2500), () {
       if (!mounted || _bloqueado) return;
       setState(() {
-        _mensaje = instruccion;
+        _mensaje = '';
         _colorMensaje = const Color(0xFF3D2918);
       });
     });

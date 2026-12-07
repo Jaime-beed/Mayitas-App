@@ -1177,8 +1177,8 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
   }
 
   /// Escenario diseñado especialmente para imágenes sin fondo (PNG/WebP):
-  /// usa fondo radial claro, sombra suave de piso y `BoxFit.contain` para que
-  /// ninguna silueta transparente se recorte o se pierda contra el fondo.
+  /// usa fondo radial claro y `BoxFit.contain` para que ninguna silueta
+  /// transparente se recorte o se pierda contra el fondo.
   Widget _escenarioImagenSinFondo(
     PalabraDiccionario palabra, {
     required _EstiloCategoria estilo,
@@ -1220,50 +1220,26 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
           width: 1.2,
         ),
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Sombra elíptica sutil debajo de la imagen sin fondo para darle volumen.
-          if (palabra.tieneImagen)
-            Positioned(
-              bottom: 4,
-              child: Container(
-                width: 62,
-                height: 9,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(40),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.14),
-                      blurRadius: 8,
-                      spreadRadius: 1,
+      child: Padding(
+        padding: EdgeInsets.all(padding),
+        child: !palabra.tieneImagen
+            ? fallback
+            : CachedNetworkImage(
+                imageUrl: palabra.imagen,
+                fit: BoxFit.contain,
+                fadeInDuration: const Duration(milliseconds: 180),
+                placeholder: (_, _) => Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: estilo.primario,
                     ),
-                  ],
-                ),
-              ),
-            ),
-          Padding(
-            padding: EdgeInsets.all(padding),
-            child: !palabra.tieneImagen
-                ? fallback
-                : CachedNetworkImage(
-                    imageUrl: palabra.imagen,
-                    fit: BoxFit.contain,
-                    fadeInDuration: const Duration(milliseconds: 180),
-                    placeholder: (_, _) => Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: estilo.primario,
-                        ),
-                      ),
-                    ),
-                    errorWidget: (_, _, _) => fallback,
                   ),
-          ),
-        ],
+                ),
+                errorWidget: (_, _, _) => fallback,
+              ),
       ),
     );
   }
@@ -1327,12 +1303,25 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
     );
   }
 
+  bool _esCategoriaSaludos(String categoriaClave) =>
+      _normalizarTexto(categoriaClave).contains('saludo');
+
   Widget _tarjetaPalabra(
     PalabraDiccionario palabra, {
     required bool seleccionada,
     required bool abrirModalAlTocar,
   }) {
     final estilo = _estiloCategoria(palabra.categoriaClave);
+    final esSaludos = _esCategoriaSaludos(palabra.categoriaClave);
+    final textoTraduccion = palabra.traduccion.isNotEmpty
+        ? palabra.traduccion
+        : 'Sin traducción';
+    final estiloTraduccion = TextStyle(
+      color: estilo.secundario,
+      fontWeight: FontWeight.bold,
+      fontSize: 15.5,
+      height: 1.05,
+    );
 
     return GestureDetector(
       onTap: () {
@@ -1403,21 +1392,22 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
             ),
             const SizedBox(height: 5),
 
-            // Solo traducción en español con el color de su categoría
-            Text(
-              palabra.traduccion.isNotEmpty
-                  ? palabra.traduccion
-                  : 'Sin traducción',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: estilo.secundario,
-                fontWeight: FontWeight.bold,
-                fontSize: 15.5,
-                height: 1.05,
-              ),
-            ),
+            // Solo traducción en español con el color de su categoría.
+            // En la categoría Saludos, las frases largas se desplazan suavemente.
+            esSaludos
+                ? _TextoDesplazable(
+                    key: ValueKey('card_${palabra.id}_$textoTraduccion'),
+                    texto: textoTraduccion,
+                    style: estiloTraduccion,
+                    centrarSiCabe: true,
+                  )
+                : Text(
+                    textoTraduccion,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: estiloTraduccion,
+                  ),
           ],
         ),
       ),
@@ -1433,6 +1423,7 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
     bool esDialogo = false,
   }) {
     final estilo = _estiloCategoria(palabra.categoriaClave);
+    final esSaludos = _esCategoriaSaludos(palabra.categoriaClave);
     final cargandoAudio = _audioCargandoId == palabra.id;
     final sonandoAudio = _audioReproduciendoId == palabra.id;
     final tieneAudio = palabra.tieneAudio;
@@ -1528,6 +1519,7 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
                     colorAcento: estilo.primario,
                     destacado: true,
                     fondoEspecial: estilo.fondoSuave,
+                    desplazarTexto: esSaludos,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1543,6 +1535,7 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
                         ? estilo.secundario
                         : _textoSecundario.withValues(alpha: 0.7),
                     esTenue: !palabra.tienePronunciacion,
+                    desplazarTexto: esSaludos && palabra.tienePronunciacion,
                   ),
                 ),
               ],
@@ -1624,7 +1617,18 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
     bool esTenue = false,
     bool destacado = false,
     Color? fondoEspecial,
+    bool desplazarTexto = false,
   }) {
+    final estiloValor = TextStyle(
+      color: esTenue ? _textoSecundario.withValues(alpha: 0.65) : _textoOscuro,
+      fontSize: desplazarTexto
+          ? (destacado ? 22 : 18)
+          : (destacado ? 34 : 26),
+      height: 1.05,
+      fontWeight: FontWeight.bold,
+      fontStyle: esTenue ? FontStyle.italic : FontStyle.normal,
+    );
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
@@ -1665,23 +1669,21 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  valor,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: esTenue
-                        ? _textoSecundario.withValues(alpha: 0.65)
-                        : _textoOscuro,
-                    fontSize: destacado ? 34 : 26,
-                    height: 1.0,
-                    fontWeight: FontWeight.bold,
-                    fontStyle: esTenue ? FontStyle.italic : FontStyle.normal,
-                  ),
-                ),
-              ),
+              child: desplazarTexto
+                  ? _TextoDesplazable(
+                      key: ValueKey('chip_${etiqueta}_$valor'),
+                      texto: valor,
+                      style: estiloValor,
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        valor,
+                        maxLines: 1,
+                        style: estiloValor,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -1931,6 +1933,136 @@ class _PantallaDiccionarioState extends State<PantallaDiccionario> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Texto de una sola línea que se desplaza suavemente desde el primer carácter
+/// hasta el último cuando no cabe en el ancho disponible (usado en Saludos).
+class _TextoDesplazable extends StatefulWidget {
+  final String texto;
+  final TextStyle style;
+  final bool centrarSiCabe;
+
+  const _TextoDesplazable({
+    super.key,
+    required this.texto,
+    required this.style,
+    this.centrarSiCabe = false,
+  });
+
+  @override
+  State<_TextoDesplazable> createState() => _TextoDesplazableState();
+}
+
+class _TextoDesplazableState extends State<_TextoDesplazable> {
+  final ScrollController _scrollCtrl = ScrollController();
+  bool _corriendo = false;
+  int _cicloId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _iniciarCiclo());
+  }
+
+  @override
+  void didUpdateWidget(covariant _TextoDesplazable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.texto != widget.texto || oldWidget.style != widget.style) {
+      _cicloId++;
+      _corriendo = false;
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(0);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _iniciarCiclo());
+    }
+  }
+
+  @override
+  void dispose() {
+    _cicloId++;
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _iniciarCiclo() async {
+    if (_corriendo || !mounted) return;
+    _corriendo = true;
+    final miCiclo = ++_cicloId;
+
+    while (mounted && miCiclo == _cicloId) {
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      if (!mounted || miCiclo != _cicloId) break;
+      if (!_scrollCtrl.hasClients) break;
+
+      final maxScroll = _scrollCtrl.position.maxScrollExtent;
+      if (maxScroll <= 1.0) {
+        _corriendo = false;
+        return;
+      }
+
+      final ms = (maxScroll / 38.0 * 1000).round().clamp(1200, 9000);
+      await _scrollCtrl.animateTo(
+        maxScroll,
+        duration: Duration(milliseconds: ms),
+        curve: Curves.linear,
+      );
+      if (!mounted || miCiclo != _cicloId) break;
+
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      if (!mounted || miCiclo != _cicloId) break;
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(0);
+      }
+    }
+
+    _corriendo = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.texto, style: widget.style),
+          maxLines: 1,
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        final cabe = painter.width <= constraints.maxWidth;
+        if (cabe) {
+          return SizedBox(
+            width: constraints.maxWidth,
+            child: Text(
+              widget.texto,
+              maxLines: 1,
+              textAlign:
+                  widget.centrarSiCabe ? TextAlign.center : TextAlign.left,
+              style: widget.style,
+            ),
+          );
+        }
+
+        if (!_corriendo) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _iniciarCiclo());
+        }
+
+        return SingleChildScrollView(
+          controller: _scrollCtrl,
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(
+              widget.texto,
+              maxLines: 1,
+              softWrap: false,
+              style: widget.style,
+            ),
+          ),
+        );
+      },
     );
   }
 }

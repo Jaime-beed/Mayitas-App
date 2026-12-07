@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 
 /// Resultado de calcular el nivel a partir de la experiencia total.
 class InfoNivel {
@@ -74,31 +75,56 @@ class ProgresoService {
     if (valorDelNodo is Map) {
       final e = valorDelNodo['experiencia'];
       if (e is num) return e.toInt();
+      if (e is String) return int.tryParse(e.trim()) ?? 0;
     }
     return 0;
   }
 
-  /// Suma experiencia al usuario actual en Firebase.
+  /// Suma experiencia al usuario actual en Firebase de forma atómica.
   /// Devuelve null si no hay sesión o la cantidad no es válida.
   static Future<ResultadoXp?> sumarExperiencia(int cantidad) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || cantidad <= 0) return null;
 
-    final ref = FirebaseDatabase.instance.ref('usuarios/${user.uid}/experiencia');
+    final userRef = FirebaseDatabase.instance.ref('usuarios/${user.uid}');
+    final xpRef = userRef.child('experiencia');
 
-    // La transacción lee y escribe de forma segura, aunque dos juegos sumen a la vez
-    final resultado = await ref.runTransaction((valorActual) {
-      final actual = (valorActual is num) ? valorActual.toInt() : 0;
-      return Transaction.success(actual + cantidad);
-    });
+    try {
+      // Incremento atómico en el servidor: nunca falla por conflictos de caché
+      // ni por listeners activos sobre `usuarios/<uid>`.
+      await userRef.update({'experiencia': ServerValue.increment(cantidad)});
+      final snap = await xpRef.get();
+      final raw = snap.value;
+      final total = raw is num
+          ? raw.toInt()
+          : (raw is String ? (int.tryParse(raw.trim()) ?? cantidad) : cantidad);
+      final anterior = (total - cantidad).clamp(0, total);
+      return ResultadoXp(
+        experienciaTotal: total,
+        nivelAnterior: calcular(anterior).nivel,
+        nivelNuevo: calcular(total).nivel,
+      );
+    } catch (e) {
+      debugPrint('ProgresoService: error con ServerValue.increment: $e');
+      // Respaldo con transacción si el incremento directo fallara.
+      final resultado = await xpRef.runTransaction((valorActual) {
+        final actual = valorActual is num
+            ? valorActual.toInt()
+            : (valorActual is String
+                ? (int.tryParse(valorActual.trim()) ?? 0)
+                : 0);
+        return Transaction.success(actual + cantidad);
+      });
 
-    if (!resultado.committed) return null;
+      if (!resultado.committed) return null;
 
-    final total = (resultado.snapshot.value as num?)?.toInt() ?? 0;
-    return ResultadoXp(
-      experienciaTotal: total,
-      nivelAnterior: calcular(total - cantidad).nivel,
-      nivelNuevo: calcular(total).nivel,
-    );
+      final total = (resultado.snapshot.value as num?)?.toInt() ?? cantidad;
+      final anterior = (total - cantidad).clamp(0, total);
+      return ResultadoXp(
+        experienciaTotal: total,
+        nivelAnterior: calcular(anterior).nivel,
+        nivelNuevo: calcular(total).nivel,
+      );
+    }
   }
 }

@@ -7,6 +7,8 @@ import 'package:Mayitas/Services/progreso_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../instrucciones_juego.dart';
+
 // JUEGO: LOS COLORES (arrastrar objetos a la canasta)
 // Los nombres en maya y sus traducciones se cargan desde Firebase
 // (Vocabulario/Colores), con respaldo local si no hay conexión.
@@ -192,6 +194,20 @@ class _JuegoColoresState extends State<JuegoColores> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      mostrarInstruccionesJuego(
+        context,
+        titulo: 'Los colores',
+        icono: Icons.palette_rounded,
+        color: const Color(0xFFD99A00),
+        pasos: const [
+          'Observa los objetos de la bandeja inferior.',
+          'Arrastra cada objeto hacia la canasta del color que le corresponde.',
+          'Al completar una canasta escucharás el nombre del color en maya.',
+        ],
+      );
+    });
   }
 
   /// Carga los colores y sus traducciones desde Realtime Database
@@ -728,36 +744,6 @@ class _JuegoColoresState extends State<JuegoColores> {
                   ),
                   SizedBox(width: _fs(8)),
                 ],
-              ),
-            ),
-          ),
-        ),
-
-        // Instrucción (pergamino)
-        Positioned(
-          left: _sx10(284),
-          top: _sy10(20),
-          width: _sx10(443),
-          height: _sy10(53),
-          child: Container(
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: _fs(14)),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF7E0B0),
-              borderRadius: BorderRadius.circular(_fs(10)),
-              border: Border.all(color: const Color(0xFFC49A61), width: 2),
-              boxShadow: sombra,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                'Arrastra cada objeto al color que le corresponde.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: _fs(19),
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF3D2918),
-                ),
               ),
             ),
           ),

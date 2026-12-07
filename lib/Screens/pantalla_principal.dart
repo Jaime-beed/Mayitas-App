@@ -9,12 +9,9 @@ import '../Screen_temporal/pantalla_carga.dart';
 import 'package:Mayitas/Juegos/PartesCuerpo/jueguito_cuerpo.dart';
 import 'package:Mayitas/Juegos/JuegosColores/jueguito_clasifica.dart';
 import 'package:Mayitas/Juegos/Numeros/juego_numeros.dart';
-<<<<<<< HEAD
 import 'package:Mayitas/Juegos/Saludos/juego_saludos_colorear.dart';
-=======
 import 'package:Mayitas/Juegos/JuegosAnimales/juego_memorama.dart';
 
->>>>>>> 21023f6c970c668ae662bb5707430fcd5ffba844
 import '../Services/auth_SigIng_Google.dart';
 
 import 'package:firebase_database/firebase_database.dart';

@@ -2,11 +2,15 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 
+import '../../Services/audio_service.dart';
 import '../../Services/progreso_service.dart';
+import '../instrucciones_juego.dart';
 
 // =====================================================
 // JUEGO: SALUDOS EN MAYA (Diálogo + Colorear)
@@ -21,6 +25,9 @@ import '../../Services/progreso_service.dart';
 //     de felicitación y se desbloquean los 17 colores oficiales
 //     del vocabulario maya, cubeta de pintura, zoom con 2 dedos
 //     y botones + / -, contador de puntos y guardado en galería.
+//
+// Colores, frases y audios se cargan desde Firebase
+// (`Vocabulario/Colores` y `Vocabulario/Saludos`) con respaldo local.
 // =====================================================
 
 enum _FaseJuego { dialogo, colorear }
@@ -42,6 +49,21 @@ class ColorPaleta {
     required this.colorBorde,
     this.rutaAudio,
   });
+
+  ColorPaleta copiarCon({
+    String? maya,
+    String? espanol,
+    String? rutaAudio,
+  }) {
+    return ColorPaleta(
+      id: id,
+      maya: maya ?? this.maya,
+      espanol: espanol ?? this.espanol,
+      color: color,
+      colorBorde: colorBorde,
+      rutaAudio: rutaAudio ?? this.rutaAudio,
+    );
+  }
 }
 
 /// Opción arrastrable para completar la segunda burbuja de diálogo.
@@ -59,6 +81,20 @@ class OpcionRespuesta {
     required this.esCorrecta,
     this.rutaAudio,
   });
+
+  OpcionRespuesta copiarCon({
+    String? maya,
+    String? espanol,
+    String? rutaAudio,
+  }) {
+    return OpcionRespuesta(
+      id: id,
+      maya: maya ?? this.maya,
+      espanol: espanol ?? this.espanol,
+      esCorrecta: esCorrecta,
+      rutaAudio: rutaAudio ?? this.rutaAudio,
+    );
+  }
 }
 
 /// Burbuja de diálogo flotante posicionada en proporciones (0..1)
@@ -87,6 +123,25 @@ class BurbujaDialogo {
     required this.colorBorde,
     this.rutaAudio,
   });
+
+  BurbujaDialogo copiarCon({
+    String? maya,
+    String? espanol,
+    String? rutaAudio,
+  }) {
+    return BurbujaDialogo(
+      maya: maya ?? this.maya,
+      espanol: espanol ?? this.espanol,
+      fx: fx,
+      fy: fy,
+      fw: fw,
+      fh: fh,
+      tx: tx,
+      ty: ty,
+      colorBorde: colorBorde,
+      rutaAudio: rutaAudio ?? this.rutaAudio,
+    );
+  }
 }
 
 /// Escena del módulo de saludos con su ilustración, burbujas y opciones.
@@ -108,6 +163,23 @@ class EscenaSaludo {
     required this.burbujaRespuesta,
     required this.opciones,
   });
+
+  EscenaSaludo copiarCon({
+    String? rutaImagen,
+    BurbujaDialogo? burbujaInicial,
+    BurbujaDialogo? burbujaRespuesta,
+    List<OpcionRespuesta>? opciones,
+  }) {
+    return EscenaSaludo(
+      id: id,
+      titulo: titulo,
+      dificultad: dificultad,
+      rutaImagen: rutaImagen ?? this.rutaImagen,
+      burbujaInicial: burbujaInicial ?? this.burbujaInicial,
+      burbujaRespuesta: burbujaRespuesta ?? this.burbujaRespuesta,
+      opciones: opciones ?? this.opciones,
+    );
+  }
 }
 
 class JuegoSaludosColorear extends StatefulWidget {
@@ -121,6 +193,24 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
   static const String imagenFondo = 'assets/Fondos/FondoJuego.png';
   static const String imagenBorde = 'assets/Fondos/borde.png';
 
+  // Música propia del juego de Saludos (cuando tengas la canción, guárdala en
+  // assets/music/saludos.mp3 y declárala en pubspec.yaml).
+  static const String musicaJuego = 'music/saludos.mp3';
+
+  // =====================================================
+  // LINKS DE LAS IMÁGENES PARA COLOREAR (PONER AQUÍ MANUALMENTE)
+  // Reemplaza cada ruta por el link https:// de Firebase Storage cuando
+  // quieras cargarlas desde la nube. El coloreado soporta URLs y assets.
+  // =====================================================
+  static const String _urlImagenNivel1BuenosDias =
+      'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Saludos%2Fsaludo_1_buenos_dias.webp?alt=media&token=b51cff76-dccf-4a8f-ab56-bcacf1d20e39';
+  static const String _urlImagenNivel2ComoEstas =
+      'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Saludos%2Fsaludo_2_como_estas.webp?alt=media&token=bfdf3d01-191d-42bf-96cf-ff5d28ef7aaf';
+  static const String _urlImagenNivel3MiPapa =
+      'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Saludos%2Fsaludo_3_papa.webp?alt=media&token=bfdf3d01-191d-42bf-96cf-ff5d28ef7aaf';
+  static const String _urlImagenNivel4AmigaNueva =
+      'https://firebasestorage.googleapis.com/v0/b/mayitas-9bde2.firebasestorage.app/o/Saludos%2Fsaludo_4_ella.webp?alt=media&token=bfdf3d01-191d-42bf-96cf-ff5d28ef7aaf';
+
   // Resolución de trabajo para la cubeta (nítida en tablet y rápida en CPU).
   static const int _anchoTrabajo = 960;
 
@@ -130,9 +220,8 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
   static const Color _moradoBurbuja = Color(0xFF9B6BE0);
   static const Color _turquesaBurbuja = Color(0xFF00A091);
 
-  // 17 colores tomados 100% del documento oficial "Vocabulario MAYITAS" (págs. 6-7),
-  // omitiendo colores no usados en estos dibujos (como plata).
-  static const List<ColorPaleta> paletaColores = [
+  // 17 colores de respaldo (se actualizan en vivo con Vocabulario/Colores de Firebase).
+  static const List<ColorPaleta> _paletaColoresRespaldo = [
     ColorPaleta(
       id: 'verde',
       maya: "Ya'ax",
@@ -254,12 +343,12 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
     ),
   ];
 
-  static const List<EscenaSaludo> _escenas = [
+  static const List<EscenaSaludo> _escenasRespaldo = [
     EscenaSaludo(
       id: 'buenos_dias',
       titulo: '¡Buenos días, amigos!',
       dificultad: 'Fácil',
-      rutaImagen: 'assets/Saludos/saludo_1_buenos_dias.jpg',
+      rutaImagen: _urlImagenNivel1BuenosDias,
       burbujaInicial: BurbujaDialogo(
         maya: "Ma'alob k'iin, Ana",
         espanol: 'Buenos días, Ana',
@@ -307,7 +396,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       id: 'como_estas',
       titulo: 'Saludando a un amigo',
       dificultad: 'Medio',
-      rutaImagen: 'assets/Saludos/saludo_2_como_estas.jpg',
+      rutaImagen: _urlImagenNivel2ComoEstas,
       burbujaInicial: BurbujaDialogo(
         maya: 'Bix a beel?',
         espanol: '¿Cómo estás?',
@@ -355,7 +444,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       id: 'mi_papa',
       titulo: '¡Te presento a mi papá!',
       dificultad: 'Difícil',
-      rutaImagen: 'assets/Saludos/saludo_3_papa.jpg',
+      rutaImagen: _urlImagenNivel3MiPapa,
       burbujaInicial: BurbujaDialogo(
         maya: "A wojel wáaj bix u k'aaba' in yuum?",
         espanol: '¿Sabes cómo se llama mi papá?',
@@ -403,7 +492,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       id: 'amiga_nueva',
       titulo: '¿Quién es la amiga nueva?',
       dificultad: 'Muy difícil',
-      rutaImagen: 'assets/Saludos/saludo_4_ella.jpg',
+      rutaImagen: _urlImagenNivel4AmigaNueva,
       burbujaInicial: BurbujaDialogo(
         maya: "A wojel wáaj bix u k'aaba' leti'?",
         espanol: '¿Sabes cómo se llama ella?',
@@ -450,6 +539,10 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
   ];
 
   final Random _random = Random();
+  List<ColorPaleta> _paletaColores =
+      List<ColorPaleta>.from(_paletaColoresRespaldo);
+  List<EscenaSaludo> _escenas = List<EscenaSaludo>.from(_escenasRespaldo);
+  final Map<String, Uint8List> _cacheBytesImagenes = {};
   int _indiceEscena = 0;
 
   // Progreso guardado por nivel para no perder el diálogo ni el dibujo al cambiar de escena.
@@ -474,7 +567,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
   // Guardado de dibujo en la galería.
   bool _guardandoImagen = false;
 
-  ColorPaleta _colorActivo = paletaColores.first;
+  late ColorPaleta _colorActivo = _paletaColores.first;
   bool _modoBorrador = false;
   final ScrollController _scrollPaleta = ScrollController();
 
@@ -506,17 +599,36 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    AudioService.instance.reproducirMusica(musicaJuego);
     _zoomController.addListener(_actualizarEstadoZoom);
     _prepararEscenaActual();
+    _cargarDatosDesdeFirebase();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      mostrarInstruccionesJuego(
+        context,
+        titulo: 'Saludos y colorear',
+        icono: Icons.forum_rounded,
+        color: const Color(0xFF9B6BE0),
+        pasos: const [
+          'Escucha el saludo en maya y arrastra la respuesta correcta a la burbuja vacía.',
+          'Al completar la conversación desbloquearás los colores en maya.',
+          'Toca un color para escucharlo y toca el dibujo para pintarlo.',
+        ],
+      );
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_registrarXpColoreoActualSiAplica());
     _timerError?.cancel();
     _timerTipZoom?.cancel();
     _scrollPaleta.dispose();
     _zoomController.removeListener(_actualizarEstadoZoom);
     _zoomController.dispose();
+    AudioService.instance.detenerPronunciacion();
+    AudioService.instance.reproducirMusica('music/menu.mp3');
 
     final imagenesADisponer = <ui.Image>{
       ?_imagenLineas,
@@ -537,12 +649,228 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
     super.dispose();
   }
 
+  // ---------- Carga de colores, frases y audios desde Firebase ----------
+
+  static String _normalizarClave(String texto) {
+    return texto
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u')
+        .replaceAll('ñ', 'n')
+        .replaceAll(RegExp(r'[¡!¿?.,]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  Future<void> _cargarDatosDesdeFirebase() async {
+    await Future.wait([
+      _cargarColoresDesdeFirebase(),
+      _cargarSaludosDesdeFirebase(),
+    ]);
+  }
+
+  /// Sincroniza la paleta de 17 colores (nombre maya, traducción y audio)
+  /// con `Vocabulario/Colores` en Firebase Realtime Database.
+  Future<void> _cargarColoresDesdeFirebase() async {
+    try {
+      final snapshot =
+          await FirebaseDatabase.instance.ref('Vocabulario/Colores').get();
+      if (!snapshot.exists || snapshot.value is! Map) return;
+
+      final mapa = snapshot.value as Map<dynamic, dynamic>;
+      final porTraduccion = <String, ({String maya, String espanol, String audio})>{};
+      final porMaya = <String, ({String maya, String espanol, String audio})>{};
+
+      mapa.forEach((clave, raw) {
+        if (raw is! Map) return;
+        final maya = (raw['Maya'] ?? raw['maya'] ?? clave).toString().trim();
+        final traduccion =
+            (raw['Traducción'] ?? raw['Traduccion'] ?? '').toString().trim();
+        final audio = (raw['Audio'] ?? raw['audio'] ?? '').toString().trim();
+        if (maya.isEmpty) return;
+
+        final entrada = (maya: maya, espanol: traduccion, audio: audio);
+        porMaya[_normalizarClave(maya)] = entrada;
+
+        // Soporta traducciones combinadas como "Castaño , Café" -> castano y cafe.
+        for (final parte in traduccion.split(',')) {
+          final norm = _normalizarClave(parte);
+          if (norm.isNotEmpty) {
+            porTraduccion[norm] = (
+              maya: maya,
+              espanol: parte.trim(),
+              audio: audio,
+            );
+          }
+        }
+      });
+
+      final actualizada = _paletaColores.map((c) {
+        final match = porTraduccion[_normalizarClave(c.espanol)] ??
+            porMaya[_normalizarClave(c.maya)];
+        if (match == null) return c;
+        return c.copiarCon(
+          maya: match.maya.isNotEmpty ? match.maya : null,
+          espanol: match.espanol.isNotEmpty ? match.espanol : null,
+          rutaAudio: match.audio.isNotEmpty ? match.audio : c.rutaAudio,
+        );
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _paletaColores = actualizada;
+        _colorActivo = _paletaColores.firstWhere(
+          (c) => c.id == _colorActivo.id,
+          orElse: () => _paletaColores.first,
+        );
+      });
+    } catch (e) {
+      debugPrint('JuegoSaludos: error al cargar Vocabulario/Colores: $e');
+    }
+  }
+
+  /// Sincroniza frases, traducciones y audios de las burbujas y opciones
+  /// con `Vocabulario/Saludos` en Firebase Realtime Database.
+  Future<void> _cargarSaludosDesdeFirebase() async {
+    try {
+      final snapshot =
+          await FirebaseDatabase.instance.ref('Vocabulario/Saludos').get();
+      if (!snapshot.exists || snapshot.value is! Map) return;
+
+      final mapa = snapshot.value as Map<dynamic, dynamic>;
+      final entradas = <({
+        String normMaya,
+        String normEsp,
+        String maya,
+        String espanol,
+        String audio,
+      })>[];
+
+      mapa.forEach((clave, raw) {
+        if (raw is! Map) return;
+        final maya = (raw['Maya'] ?? raw['maya'] ?? clave).toString().trim();
+        final traduccion =
+            (raw['Traducción'] ?? raw['Traduccion'] ?? '').toString().trim();
+        final audio = (raw['Audio'] ?? raw['audio'] ?? '').toString().trim();
+        if (maya.isEmpty) return;
+
+        entradas.add((
+          normMaya: _normalizarClave(maya),
+          normEsp: _normalizarClave(traduccion),
+          maya: maya,
+          espanol: traduccion,
+          audio: audio,
+        ));
+      });
+
+      ({
+        String maya,
+        String espanol,
+        String audio,
+        bool esPrefijo,
+      })? buscarFrase(String mayaActual, String espActual) {
+        final nm = _normalizarClave(mayaActual);
+        final ne = _normalizarClave(espActual);
+
+        // 1. Coincidencia exacta por Maya o Español (ignorando acentos y signos).
+        for (final e in entradas) {
+          if (e.normMaya == nm || (ne.isNotEmpty && e.normEsp == ne)) {
+            return (
+              maya: e.maya,
+              espanol: e.espanol,
+              audio: e.audio,
+              esPrefijo: false,
+            );
+          }
+        }
+
+        // 2. Coincidencia por frase base (ej. "Ma'alob k'iin" para "Ma'alob k'iin, Ana").
+        for (final e in entradas) {
+          if (e.normMaya.isNotEmpty && nm.startsWith(e.normMaya)) {
+            return (
+              maya: e.maya,
+              espanol: e.espanol,
+              audio: e.audio,
+              esPrefijo: true,
+            );
+          }
+        }
+        return null;
+      }
+
+      BurbujaDialogo actualizarBurbuja(BurbujaDialogo b) {
+        final match = buscarFrase(b.maya, b.espanol);
+        if (match == null) return b;
+        return b.copiarCon(
+          maya: match.esPrefijo ? null : match.maya,
+          espanol:
+              match.esPrefijo || match.espanol.isEmpty ? null : match.espanol,
+          rutaAudio: match.audio.isNotEmpty ? match.audio : b.rutaAudio,
+        );
+      }
+
+      OpcionRespuesta actualizarOpcion(OpcionRespuesta o) {
+        final match = buscarFrase(o.maya, o.espanol);
+        if (match == null) return o;
+        return o.copiarCon(
+          maya: match.esPrefijo ? null : match.maya,
+          espanol:
+              match.esPrefijo || match.espanol.isEmpty ? null : match.espanol,
+          rutaAudio: match.audio.isNotEmpty ? match.audio : o.rutaAudio,
+        );
+      }
+
+      final escenasActualizadas = _escenas.map((escena) {
+        return escena.copiarCon(
+          burbujaInicial: actualizarBurbuja(escena.burbujaInicial),
+          burbujaRespuesta: actualizarBurbuja(escena.burbujaRespuesta),
+          opciones: escena.opciones.map(actualizarOpcion).toList(),
+        );
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _escenas = escenasActualizadas;
+        final opcionesActualesPorId = {
+          for (final o in _escenaActual.opciones) o.id: o,
+        };
+        _opcionesBarajadas = [
+          for (final o in _opcionesBarajadas) opcionesActualesPorId[o.id] ?? o,
+        ];
+      });
+    } catch (e) {
+      debugPrint('JuegoSaludos: error al cargar Vocabulario/Saludos: $e');
+    }
+  }
+
   // ---------- Puntos y experiencia ----------
 
-  void _sumarPuntos(int cantidad) {
-    setState(() => _puntos += cantidad);
-    // Suma experiencia en segundo plano si el usuario tiene sesión iniciada.
-    unawaited(ProgresoService.sumarExperiencia(cantidad));
+  Future<ResultadoXp?> _sumarPuntos(int cantidad) async {
+    if (cantidad <= 0) return null;
+    if (mounted) {
+      setState(() => _puntos += cantidad);
+    }
+    try {
+      return await ProgresoService.sumarExperiencia(cantidad);
+    } catch (e) {
+      debugPrint('JuegoSaludos: error al guardar experiencia: $e');
+      return null;
+    }
+  }
+
+  /// Si el alumno ya pintó la escena actual pero cambia de nivel, guarda o
+  /// sale sin tocar "Listo", asegura que igualmente reciba la XP del coloreo.
+  Future<ResultadoXp?> _registrarXpColoreoActualSiAplica() async {
+    if (_fase == _FaseJuego.colorear &&
+        _toquesPintados > 0 &&
+        _nivelesColoreoSumados.add(_escenaActual.id)) {
+      return _sumarPuntos(15);
+    }
+    return null;
   }
 
   // ---------- Preparación de escena y Fase 1 (Diálogo) ----------
@@ -613,9 +941,14 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
     _cargarImagenEscenaActual();
   }
 
-  /// Espacio reservado para conectar AudioService cuando estén los .mp3 grabados.
+  /// Reproduce el audio de una frase desde Firebase (o muestra aviso si aún no tiene audio).
   void _reproducirAudioTexto(String maya, String espanol, {String? rutaAudio}) {
-    // TODO: Cuando existan archivos en assets/audio/saludos/, reproducir con AudioService.
+    final audio = rutaAudio?.trim() ?? '';
+    if (audio.isNotEmpty) {
+      AudioService.instance.reproducirPronunciacion(audio);
+      return;
+    }
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -626,7 +959,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '$maya ($espanol) · Audio listo para conectar',
+                  '$maya ($espanol) · Audio próximamente',
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -637,7 +970,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       );
   }
 
-  void _evaluarRespuestaSoltada(OpcionRespuesta opcion) {
+  Future<void> _evaluarRespuestaSoltada(OpcionRespuesta opcion) async {
     if (_respuestaAcertada) return;
 
     if (opcion.esCorrecta) {
@@ -645,10 +978,17 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
         _respuestaAcertada = true;
         _errorReciente = false;
       });
+      ResultadoXp? resultadoXp;
+      bool sumoXp = false;
       if (_nivelesDialogoSumados.add(_escenaActual.id)) {
-        _sumarPuntos(10);
+        sumoXp = true;
+        resultadoXp = await _sumarPuntos(10);
       }
-      _mostrarFelicidadesParaPintar();
+      if (!mounted) return;
+      _mostrarFelicidadesParaPintar(
+        xpGanado: sumoXp ? 10 : 0,
+        resultadoXp: resultadoXp,
+      );
     } else {
       _timerError?.cancel();
       setState(() => _errorReciente = true);
@@ -678,7 +1018,16 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
     });
   }
 
-  void _mostrarFelicidadesParaPintar() {
+  void _mostrarFelicidadesParaPintar({
+    int xpGanado = 0,
+    ResultadoXp? resultadoXp,
+  }) {
+    final String textoXp = xpGanado > 0 ? ' (+$xpGanado XP)' : '';
+    final String mensajeNivel =
+        (resultadoXp != null && resultadoXp.subioDeNivel)
+            ? '\n¡Subiste al nivel ${resultadoXp.nivelNuevo}!'
+            : '';
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -704,16 +1053,18 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
             ),
           ],
         ),
-        content: Text(
-          '¡Completaste muy bien la conversación! (+10 puntos)\n\n'
-          '${_escenaActual.burbujaInicial.maya}\n'
-          '${_escenaActual.burbujaRespuesta.maya}\n\n'
-          '¡Ahora vamos a pintarlo!',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 17,
-            color: Color(0xFF3D2918),
-            fontWeight: FontWeight.w600,
+        content: SingleChildScrollView(
+          child: Text(
+            '¡Completaste muy bien la conversación!$textoXp$mensajeNivel\n\n'
+            '${_escenaActual.burbujaInicial.maya}\n'
+            '${_escenaActual.burbujaRespuesta.maya}\n\n'
+            '¡Ahora vamos a pintarlo!',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 17,
+              color: Color(0xFF3D2918),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -744,6 +1095,29 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
 
   // ---------- Carga de imagen y cubeta (flood fill) ----------
 
+  Future<Uint8List> _cargarBytesImagen(String ruta) async {
+    final limpia = ruta.trim();
+    final enCache = _cacheBytesImagenes[limpia];
+    if (enCache != null) return enCache;
+
+    Uint8List bytes;
+    if (limpia.startsWith('http://') || limpia.startsWith('https://')) {
+      final data = await NetworkAssetBundle(Uri.parse(limpia)).load(limpia);
+      bytes = data.buffer.asUint8List();
+    } else if (limpia.startsWith('gs://')) {
+      final url =
+          await FirebaseStorage.instance.refFromURL(limpia).getDownloadURL();
+      final data = await NetworkAssetBundle(Uri.parse(url)).load(url);
+      bytes = data.buffer.asUint8List();
+    } else {
+      final data = await rootBundle.load(limpia);
+      bytes = data.buffer.asUint8List();
+    }
+
+    _cacheBytesImagenes[limpia] = bytes;
+    return bytes;
+  }
+
   Future<void> _cargarImagenEscenaActual() async {
     final miCarga = ++_cargaId;
     setState(() {
@@ -751,9 +1125,20 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       _toquesPintados = 0;
     });
 
-    final data = await rootBundle.load(_escenaActual.rutaImagen);
+    final Uint8List bytesImagen;
+    try {
+      bytesImagen = await _cargarBytesImagen(_escenaActual.rutaImagen);
+    } catch (e) {
+      debugPrint(
+        'JuegoSaludos: error cargando imagen "${_escenaActual.rutaImagen}": $e',
+      );
+      if (!mounted || miCarga != _cargaId) return;
+      setState(() => _cargandoImagen = false);
+      return;
+    }
+
     final codec = await ui.instantiateImageCodec(
-      data.buffer.asUint8List(),
+      bytesImagen,
       targetWidth: _anchoTrabajo,
     );
     final frame = await codec.getNextFrame();
@@ -1111,7 +1496,10 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
   }
 
   void _anunciarColorEnMaya(ColorPaleta color) {
-    // TODO: Conectar AudioService cuando estén los archivos de audio en maya.
+    final audio = color.rutaAudio?.trim() ?? '';
+    if (audio.isNotEmpty) {
+      AudioService.instance.reproducirPronunciacion(audio);
+    }
   }
 
   void _actualizarEstadoZoom() {
@@ -1148,6 +1536,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
   }
 
   void _cambiarEscena(int delta) {
+    unawaited(_registrarXpColoreoActualSiAplica());
     _guardarProgresoEscenaActual();
     setState(() {
       _indiceEscena = (_indiceEscena + delta + _escenas.length) % _escenas.length;
@@ -1155,7 +1544,7 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
     _prepararEscenaActual();
   }
 
-  void _mostrarDialogoListo() {
+  Future<void> _mostrarDialogoListo() async {
     if (_toquesPintados == 0) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -1168,9 +1557,15 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
       return;
     }
 
-    if (_nivelesColoreoSumados.add(_escenaActual.id)) {
-      _sumarPuntos(10);
-    }
+    final yaSumado = _nivelesColoreoSumados.contains(_escenaActual.id);
+    final resultadoXp = await _registrarXpColoreoActualSiAplica();
+    if (!mounted) return;
+
+    final String lineaXp = yaSumado ? '' : '\n+15 XP';
+    final String mensajeNivel =
+        (resultadoXp != null && resultadoXp.subioDeNivel)
+            ? '\n¡Subiste al nivel ${resultadoXp.nivelNuevo}!'
+            : '';
 
     final esUltimo = _indiceEscena == _escenas.length - 1;
     showDialog(
@@ -1187,12 +1582,14 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
             fontSize: 24,
           ),
         ),
-        content: Text(
-          'Completaste "${_escenaActual.titulo}" '
-          '(Nivel ${_indiceEscena + 1} · ${_escenaActual.dificultad}).\n'
-          'Puntos acumulados: $_puntos',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 17, color: Color(0xFF3D2918)),
+        content: SingleChildScrollView(
+          child: Text(
+            'Completaste "${_escenaActual.titulo}" '
+            '(Nivel ${_indiceEscena + 1} · ${_escenaActual.dificultad}).\n'
+            'Puntos acumulados: $_puntos$lineaXp$mensajeNivel',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 17, color: Color(0xFF3D2918)),
+          ),
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
@@ -2281,9 +2678,9 @@ class _JuegoSaludosColorearState extends State<JuegoSaludosColorear> {
                       crossAxisSpacing: 6,
                       childAspectRatio: 2.35,
                     ),
-                    itemCount: paletaColores.length,
+                    itemCount: _paletaColores.length,
                     itemBuilder: (context, index) =>
-                        _botonColor(paletaColores[index]),
+                        _botonColor(_paletaColores[index]),
                   ),
                 ),
               ),
